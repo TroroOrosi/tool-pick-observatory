@@ -102,12 +102,16 @@ def compact_tool_card(tool: dict) -> str:
 
 
 def load_tools(path: Path) -> tuple[dict, list[dict]]:
-    raw = json.loads(path.read_text(encoding="utf-8"))
+    raw = json.loads(path.read_text(encoding="utf-8-sig"))
     if isinstance(raw, list):
-        return {"source": {"file": str(path)}}, raw
-    if "tools" in raw:
+        raw = {"source": {"file": str(path)}, "tools": raw}
+    elif isinstance(raw, dict) and "tools" not in raw:
+        result = raw.get("result")
+        if isinstance(result, dict) and "tools" in result:
+            raw = {"source": {"file": str(path)}, **result}
+    if isinstance(raw, dict) and isinstance(raw.get("tools"), list):
         return raw, raw["tools"]
-    raise ValueError(f"Unsupported tool JSON format in {path}")
+    raise ValueError(f"Expected an array, tools, or result.tools in {path}")
 
 
 def load_tasks(path: Path) -> list[dict]:

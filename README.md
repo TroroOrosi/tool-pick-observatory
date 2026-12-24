@@ -67,6 +67,10 @@ python -I toolpick.py compare --tasks data/tasks_heldout.json --rewrites data/re
 python -I toolpick.py compare --mode embed --tasks data/tasks_heldout.json --rewrites data/rewrites.json
 ```
 
+### 元の24問で観測した誤選択の追試
+
+元の T03_en は、既存の PR レビューコメントへの返信とリアクションを1回のツール選択で求めます。qwen2.5 の15ツール条件で同じ依頼と候補順を使って3回ずつ追試すると、公式の説明文では全3回で返信とリアクションの両方を扱える `add_reply_to_pull_request_comment`、リライト条件では全3回でリアクション専用の `add_pull_request_review_comment_reaction` を選びました。この候補集合の中で説明文が変わったのは、通常の PR 会話欄向けの `add_issue_comment` だけでした。[追試の6件](data/t03_followup.jsonl)
+
 ## 1 コマンドでの再現・自作 MCP の回帰検査（依存ゼロ・Python 標準ライブラリのみ）
 
 ```bash
@@ -81,6 +85,7 @@ python -I toolpick.py inspect
 python -I toolpick.py inspect path/to/your_tools_list.json
 
 # 自分のツールの説明文を変える前と後を比べる。見つからなくなった依頼があれば終了コード 2
+# tools/list の JSON-RPC 応答（result.tools）をそのまま指定可能
 # requests.tsv は 1 行に「ツール名<TAB>依頼文」
 python -I toolpick.py compare --before old.json --after new.json --tasks requests.tsv
 

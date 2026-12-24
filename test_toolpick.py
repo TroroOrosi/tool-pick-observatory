@@ -2,6 +2,8 @@ import argparse
 import contextlib
 import io
 import json
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest import mock
@@ -73,6 +75,32 @@ class TestSearchRegression(unittest.TestCase):
 
     def compare(self, after, tasks, top_k=1):
         return toolpick.compare_search(self.BEFORE, after, tasks, toolpick.BM25Index, top_k)
+
+    def test_compare_accepts_an_mcp_tools_list_response(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            for version, parameter in (("old", "trackingCode"), ("new", "parcelId")):
+                response = {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "result": {"tools": [{
+                        "name": "find_shipment",
+                        "description": "Look up a parcel.",
+                        "inputSchema": {"type": "object", "properties": {parameter: {"type": "string"}}},
+                    }]},
+                }
+                (folder / f"{version}.json").write_text(json.dumps(response), encoding="utf-8-sig")
+            tasks = folder / "requests.tsv"
+            tasks.write_text("find_shipment\ttracking code\n", encoding="utf-8")
+            result = subprocess.run(
+                [sys.executable, "-I", "-X", "utf8", str(Path(toolpick.__file__)), "compare",
+                 "--before", str(folder / "old.json"), "--after", str(folder / "new.json"),
+                 "--tasks", str(tasks)],
+                capture_output=True, text=True, check=False,
+            )
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("1/1 -> 0/1", result.stdout)
+        self.assertIn("rank 1 -> none", result.stdout)
 
     def test_unmatched_tools_are_not_returned(self):
         idx = toolpick.BM25Index(self.BEFORE)
