@@ -83,7 +83,7 @@ def tokenize(text: str) -> list[str]:
 def tool_index_text(tool: dict) -> str:
     """Text indexed by Tool Search (name, title, description, parameter names/descriptions & enum values).
 
-    Matches Anthropic's BM25 Tool Search indexing scope without double-counting the tool name.
+    Local approximation. Each tool name is indexed once.
     """
     parts = [
         tool.get("name", ""),
@@ -620,15 +620,30 @@ def heldout_report(tools: list[dict], top_k: int = 5) -> dict:
 
 
 def cmd_compare(args):
-    _, before = load_tools(Path(args.before))
+    _, source = load_tools(Path(args.before))
+    before = source
+    baseline = getattr(args, "baseline_rewrites", "")
+    if baseline:
+        doc = json.loads(Path(baseline).read_text(encoding="utf-8"))
+        before = apply_rewrites(source, doc.get("rewrites", doc))
+        print(f"Baseline descriptions: {baseline}")
     if args.rewrites:
         doc = json.loads(Path(args.rewrites).read_text(encoding="utf-8"))
-        after = apply_rewrites(before, doc.get("rewrites", doc))
+        # Both description sets are patches against the same unmodified catalog.
+        after = apply_rewrites(source, doc.get("rewrites", doc))
     elif args.after:
         _, after = load_tools(Path(args.after))
     else:
         raise SystemExit("Give the changed definitions with --after tools.json or --rewrites rewrites.json")
     tasks = load_tasks(Path(args.tasks))
+    if getattr(args, "present_only", False):
+        # Filter only on availability BEFORE the edit. Never screen out deletions.
+        names = {t["name"] for t in before}
+        total = len(tasks)
+        tasks = [t for t in tasks if t["expected_tool"] in names]
+        print(f"Excluded {total - len(tasks)}/{total} tasks with expected tool absent before the edit.")
+        if not tasks:
+            raise SystemExit("No tasks with expected tools in --before")
     check_expected(tasks, before, "--before")
     check_expected(tasks, after, "--after")
     tasks, q_src = attach_queries(
@@ -814,11 +829,8 @@ def render_html(tools_doc: dict, tasks_doc: dict, results_doc: dict, trials: lis
             "description": t.get("description", ""),
             "input_schema_chars": t.get("input_schema_chars", 0),
             "full_snap_chars": t.get("full_snap_chars", 0),
-            "params": list((t.get("parameters") or {}).keys()),
-            "param_descs": [str(v.get("description") or "") for v in (t.get("parameters") or {}).values()
-                            if isinstance(v, dict) and v.get("description")],
-            "enums": [str(x) for v in (t.get("parameters") or {}).values()
-                      if isinstance(v, dict) for x in v.get("enum") or []],
+            "inputSchema": {"type": "object", "properties": t.get("parameters", {}),
+                            "required": t.get("required", [])},
         }
         for t in tools_doc["tools"]
     ]
@@ -827,7 +839,7 @@ def render_html(tools_doc: dict, tasks_doc: dict, results_doc: dict, trials: lis
         heldout["embedding"] = json.loads(DEFAULT_EMBED_HELDOUT.read_text(encoding="utf-8"))["summary"]
     agent_24 = json.loads(DEFAULT_AGENT_24.read_text(encoding="utf-8")) if DEFAULT_AGENT_24.is_file() else {}
     agent_192 = json.loads(DEFAULT_AGENT_192.read_text(encoding="utf-8")) if DEFAULT_AGENT_192.is_file() else {}
-    # Keep HTML lightweight: omit raw 192x2 query map from inline JSON (full map is in data/agent_heldout_192.json)
+    # Only the three queries needed for the interactive replay are embedded.
     agent_192_slim = {k: v for k, v in agent_192.items() if k != "queries"}
     payload = {
         "source": tools_doc.get("source", {}),
@@ -840,6 +852,13 @@ def render_html(tools_doc: dict, tasks_doc: dict, results_doc: dict, trials: lis
         "heldout": heldout,
         "agent_24": agent_24,
         "agent_192": agent_192_slim,
+        "replay": {
+            "default": load_tools(ROOT / "data/github_2.4.2_default.json")[1],
+            "granular": load_tools(ROOT / "data/github_2.4.2_granular.json")[1],
+            "english": json.loads(DEFAULT_REWRITES_EN.read_text(encoding="utf-8"))["rewrites"],
+            "bilingual": json.loads(DEFAULT_REWRITES.read_text(encoding="utf-8"))["rewrites"],
+            "queries": {k: agent_192["queries"]["opus-5.6"][k] for k in ("H036", "H125", "H142")},
+        },
     }
     blob = json.dumps(payload, ensure_ascii=False).replace("</", "<\\/")
 
@@ -848,7 +867,7 @@ def render_html(tools_doc: dict, tasks_doc: dict, results_doc: dict, trials: lis
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tool Pick Observatory — AIが検索語を書く実製品条件でのMCP遅延ロード実測</title>
+<title>Tool Pick Observatory — GitHub MCP の設定と検索順位</title>
 <style>
   :root {{
     --bg: #0b1020; --panel: #131a2e; --panel2: #1a2340; --border: #2a3760;
@@ -905,8 +924,8 @@ def render_html(tools_doc: dict, tasks_doc: dict, results_doc: dict, trials: lis
 <body>
 <header>
   <div class="wrap">
-    <h1>Tool Pick Observatory — AIが検索語を書く実製品条件で、遅延ロードは何を落とすか</h1>
-    <p class="sub">公式 GitHub MCP Server（158ツール）実定義を使い、AIが検索語を書く条件（BM25 / bge-m3 / 再検索 / 名前一覧）と旧来の生文検索を比較・回帰検査する観測所</p>
+    <h1>同じコメント依頼が、設定ひとつで検索の上位から消える</h1>
+    <p class="sub">Tool Pick Observatory ｜ GitHub MCP の実際のツール一覧 × 保存したAI検索語 × ローカルBM25。測るのは正解ツールが候補5件に残るかどうかです。製品内の順位や実行成功率は測っていません。</p>
     <p style="margin:12px 0 0;"><a href="#own"><strong>自分のツールの説明文を、AIの検索語で変更前後に比べる</strong></a></p>
     <div class="badges" id="headerBadges"></div>
   </div>
@@ -914,31 +933,42 @@ def render_html(tools_doc: dict, tasks_doc: dict, results_doc: dict, trials: lis
 
 <main class="wrap">
   <section>
-    <h2>1. 要点（旧版「生文検索」からの訂正と、実製品条件で残る現象）</h2>
+    <h2>1. PRの会話欄にコメントを残したい。説明文に日本語を足しても大丈夫？</h2>
     <div class="callout">
-      <strong>測り直しによる訂正：</strong> 初期版では利用者の依頼文（日本語を含む生文）をそのまま BM25 に入れており、「日本語依頼は 91.7% が検索未発見」「説明文に日本語を1文足すと初見の日本語で 6/24→20/24 に効く」と報告していました。
-      しかし実際の製品（Anthropic <code>tool_search_tool_bm25</code>・Claude Code <code>ToolSearch</code>・OpenAI <code>tool_search</code>）では<strong>AI自身が検索語を書きます</strong>。その条件で公式158ツール（引数説明文まで索引する製品準拠BM25）を測り直したところ、<strong>フロンティアモデル（Claude Opus 5.6）は日本語依頼96件すべてに純英語クエリを書き、公式原文のまま 183/192（日本語 89/96）がTop-5に入りました。逆に説明文へ日本語を1文足すと BM25 の文書長ペナルティで 184→182/192 へ2件悪化（自爆脱落）しました。</strong>
+      Opus 5.6 が書いた <code>comment on pull request timeline</code>（H125）を固定し、英語改稿に日本語を1文ずつ加えました。GitHub MCP Server v2.4.2 の既定48ツールでは <code>add_issue_comment</code> が <strong>2位→3位</strong>。同じサーバーで <code>issues_granular</code> を有効にした64ツールでは <strong>2位→6位</strong>。上位5件だけを渡す設定なら、後者で候補から消えます。
+      <p><a href="#own"><strong>同じ3件を設定別に試す ↓</strong></a>　変更前後の一覧と検索語を読み込みます。自分の一覧に差し替えることもできます。</p>
+      <strong>訂正</strong>　初版では依頼文をそのまま検索し、日本語追記の効果を過大に見積もりました。次の版では158件の合成一覧で、英語改稿時に落ちた H036 を日本語追記の影響に含めました。日本語追記で落ちたのは H125 と H142 です。
     </div>
-    <div class="grid" id="kpiGrid"></div>
     <p class="note">
       出典：<code>github/github-mcp-server</code> 公式 <code>__toolsnaps__</code>（commit <code id="srcCommit"></code>, MIT License）の158ユニークツール。
-      索引範囲は製品仕様（Anthropic BM25 Tool Search）に合わせ、ツール名・タイトル・説明文・引数名・引数説明文・enum値を対象としています（旧版のツール名二重カウントと引数説明欠落も修正済み）。ブラウザ操作は完全ローカルで外部送信しません。
+      158件は別設定のツールを合わせた負荷試験用です。次の表は、同じ検索語を公式バイナリの <code>tools/list</code> でも再生した結果です。ツール名・タイトル・説明・引数名と説明・enum値を当サイトのBM25で索引化し、ブラウザ内で処理します。
+    </p>
+    <div style="overflow-x:auto"><table>
+      <thead><tr><th>一覧</th><th>対象 / 192</th><th>Opus 5.6</th><th>GPT-6.2-sol</th><th>H125 の順位（Opus）</th></tr></thead>
+      <tbody>
+        <tr><td>既定 48</td><td>96</td><td>93 → 93 → 93</td><td>94 → 95 → 95</td><td>3 → 2 → 3</td></tr>
+        <tr><td>issues_granular 64</td><td>108</td><td>106 → 106 → 105</td><td>103 → 105 → 105</td><td>5 → 2 → 6</td></tr>
+        <tr><td>合成 158</td><td>192</td><td>183 → 184 → 182</td><td>184 → 187 → 188</td><td>10 → 5 → 10</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note"><a href="https://github.com/github/github-mcp-server/releases/tag/v2.4.2">v2.4.2</a>（8cdb812、stdio）と合成一覧（abadc771）は別版です。左から公式原文 → 英語改稿 → 英語改稿＋日本語。モデル欄は指定ツールが5位以内に入った件数です。各一覧に正解ツールのある依頼だけを対象とするため、行をまたいで合計を比べないでください。検索語は158件を想定したバッチ生成で、設定ごとの再生成はしていません。
     </p>
   </section>
 
   <section>
-    <h2>2. 実製品条件：AIが検索語を書いた初見192問と24問の実測</h2>
+    <h2>2. 合成158件での比較 ｜ AI検索語と依頼文の違い</h2>
+    <div class="grid" id="kpiGrid"></div>
     <h3>2-A. 初見192問（英語96・日本語96）：生文検索 vs AI検索語（BM25 &amp; bge-m3、Top-5）</h3>
     <div id="agent192Box"></div>
     <h3>2-B. 元の24問（日英12対）：モデル規模・英語ヒント1行・再検索・ツール名一覧の差</h3>
     <div id="agent24Box"></div>
-    <h3>2-C. AIが英語で検索語を書いても残る3つの構造的失敗と、再検索の落とし穴</h3>
+    <h3>2-C. 合成一覧の失敗例と再検索の限界</h3>
     <div id="agentMissBox"></div>
   </section>
 
   <section>
     <h2>3. 対照データ：旧版「生文を直接検索器に入れた336試行」と失敗リプレイ</h2>
-    <p class="note">下の336試行は、利用者の依頼文をそのまま検索器へ渡した初期対照実験（および全載せ15/60ツールのツール肥大比較）です。AIが検索語を書く実製品条件との差を見るための基準として残しています。</p>
+    <p class="note">下の336試行は、利用者の依頼文をそのまま検索器へ渡した初期対照実験（および全載せ15/60ツールのツール肥大比較）です。AI検索語での結果との差を見るための基準として残しています。</p>
     <div class="controls">
       <label>版：
         <select id="selVariant">
@@ -1015,7 +1045,7 @@ def render_html(tools_doc: dict, tasks_doc: dict, results_doc: dict, trials: lis
 
   <section>
     <h2>4. ライブ実験台：AIが実際に書いた検索語で158ツール中の順位を試す（完全ローカル）</h2>
-    <p class="note">公式158ツール（引数説明文まで含む製品準拠BM25）に対し、AIが実際に生成した検索語や自分の書き換え案で Top-5 に入るか落ちるかを即座に確かめられます。</p>
+    <p class="note">合成158件で保存済み検索語の順位を確認します。設定ごとの実リストは次の節で比較できます。</p>
     <div class="controls" id="sbPresets"></div>
     <div class="split">
       <div>
@@ -1039,11 +1069,17 @@ def render_html(tools_doc: dict, tasks_doc: dict, results_doc: dict, trials: lis
   <section id="own">
     <h2>5. 自分のツールで試す：AIの検索語で説明文変更の回帰検査（外部送信なし）</h2>
     <p class="note">MCP Inspector 等で取った <code>tools/list</code> の JSON を貼り、<strong>AIが実際に ToolSearch に投げそうな検索語（英語キーワード等）</strong>と正解ツール名を1行ずつ書くと、変更前後で5位圏外に落ちる検索語（説明文の長文化や他ツールへの語彙かぶりによる回帰）を先頭に並べます。</p>
+    <div class="controls">
+      <button id="replayDefault" type="button">既定 48</button>
+      <button id="replayGranular" type="button">issues_granular 64</button>
+      <button id="replayUnion" type="button">合成 158</button>
+    </div>
+    <p class="note">上のボタンで入力を置き換え、英語改稿 → 日本語追記を比較します。H036、H125、H142 の順で入力し、結果は圏外に落ちたものを先に表示します。</p>
     <div class="split">
       <div>
         <label class="note" for="ownBefore">① 変更前の tools/list JSON</label>
         <textarea id="ownBefore" rows="7" class="mono" style="width:100%;margin:4px 0 8px;"></textarea>
-        <label class="note" for="ownAfter">② 変更後の JSON（説明文を変えたツールだけでもよい。空なら変更前だけを調べる）</label>
+        <label class="note" for="ownAfter">② 変更後の JSON（同名を置換し、新規は追加。省略したツールは残ります。削除の検査は CLI で）</label>
         <textarea id="ownAfter" rows="4" class="mono" style="width:100%;margin:4px 0 8px;"></textarea>
         <label class="note" for="ownTasks">③ 1行に1つ：<code>ツール名: AIの検索語（または依頼文）</code></label>
         <textarea id="ownTasks" rows="5" class="mono" style="width:100%;margin:4px 0 8px;"></textarea>
@@ -1062,8 +1098,11 @@ def render_html(tools_doc: dict, tasks_doc: dict, results_doc: dict, trials: lis
 cd tool-pick-observatory
 python -m unittest discover -s . -p "test_*.py" -v
 
-# 保存済みのフロンティアAI検索語（Opus 5.6）を再生して、説明文変更の自爆回帰を再現（終了コード 2）
-python -I toolpick.py compare --tasks data/tasks_heldout.json --queries data/agent_heldout_192.json --queries-model opus-5.6 --rewrites data/rewrites.json
+# 英語改稿 → 日本語追記。合成158件の H125、H142 が圏外（終了コード 2）
+python -I toolpick.py compare --tasks data/tasks_heldout.json --queries data/agent_heldout_192.json --queries-model opus-5.6 --baseline-rewrites data/rewrites_en.json --rewrites data/rewrites.json
+
+# issues_granular 64件。対象108問のうち H125 が圏外（終了コード 2）
+python -I toolpick.py compare --before data/github_2.4.2_granular.json --present-only --tasks data/tasks_heldout.json --queries data/agent_heldout_192.json --queries-model opus-5.6 --baseline-rewrites data/rewrites_en.json --rewrites data/rewrites.json
 
 # ローカル Ollama モデルに検索語を書かせて自作 tools/list の変更前後を回帰検査
 python -I toolpick.py compare --before old.json --after new.json --tasks requests.tsv --query-model gemma4:e4b-it-qat --english-hint
@@ -1072,14 +1111,14 @@ python -I toolpick.py compare --before old.json --after new.json --tasks request
 python -I toolpick.py compare --before old.json --after new.json --tasks queries.tsv</pre>
     <p class="note">
       <strong>近い先行研究と本観測の位置づけ：</strong>
-      MCP-Zero（<a href="https://arxiv.org/abs/2506.01056">arXiv:2506.01056</a>）、Tool Retrieval Bridge（<a href="https://arxiv.org/abs/2604.07816">2604.07816</a>）、Completeness and Cost of Retrieval Structures（<a href="https://arxiv.org/abs/2610.41905">2610.41905</a>）、Tool Recommendation for Multi-Step Agents（<a href="https://arxiv.org/abs/2610.23707">2610.23707</a>）、Active Tool Discovery（<a href="https://arxiv.org/abs/2612.22756">2612.22756</a>）は、能動検索・クエリ書き換え・多段完備性を扱いますが、日英依頼でのAI検索語生成差と説明文改変（特に日本語追記のBM25文書長ペナルティ）による回帰は未検証でした。
+      MCP-Zero（<a href="https://arxiv.org/abs/2506.01056">arXiv:2506.01056</a>）、Tool Retrieval Bridge（<a href="https://arxiv.org/abs/2604.07816">2604.07816</a>）、Completeness and Cost of Retrieval Structures（<a href="https://arxiv.org/abs/2610.41905">2610.41905</a>）、Tool Recommendation for Multi-Step Agents（<a href="https://arxiv.org/abs/2610.23707">2610.23707</a>）、Active Tool Discovery（<a href="https://arxiv.org/abs/2612.22756">2612.22756</a>）を参照。ここでは同じ検索語と同じ一覧で説明文だけを変えます。
     </p>
     <p class="note">
       <strong>限界の明記：</strong>
       ① 158ツールは <code>github/github-mcp-server</code> の <code>__toolsnaps__</code> 全集合（機能フラグ <code>_ff_</code> 付き7件と <code>issue_write</code>／<code>update_issue_*</code> 等の重複を含む）であり、既定設定の実サーバー単体 <code>tools/list</code> とは異なります。
       ② 検索器は Anthropic API 内部の非公開実装ではなく、引数説明文まで含む透明な標準 Okapi BM25（k1=1.5, b=0.75）および <code>bge-m3</code> です。
       ③ フロンティア2系統（Opus 5.6 / GPT-6.2-sol）のクエリ取得は 24〜48 問ごとのバッチ実行であり、完全な1問分離セッションとは条件が異なります（ローカル2モデルは1問1API呼び出しで独立実行）。
-      ④ 再検索で挽回した17/18件はいずれも2回目クエリに公式ツール名（<code>add_issue_comment</code> 等）を含んでおり、モデルの事前学習に無い自作・社内 MCP サーバーでは同じ挽回は期待できません。
+      ④ 再検索で指定ツールを発見した17件すべてで検索語に正式名が含まれました。名前の出所や未公開サーバーでの再現性は未検証です。
       <br>リポジトリ：<a href="https://github.com/TroroOrosi/tool-pick-observatory">TroroOrosi/tool-pick-observatory</a> ／ FORMEIA 事業トップ：<a href="https://troroorosi.github.io/">troroorosi.github.io</a>
     </p>
   </section>
@@ -1102,10 +1141,10 @@ function tokenize(text) {{
 }}
 
 function indexText(t) {{
-  const props = (t.inputSchema && t.inputSchema.properties) || {{}};
-  const params = t.params || Object.keys(props);
-  const pdescs = t.param_descs || Object.values(props).map(p => (p && p.description) || "").filter(Boolean);
-  const enums = t.enums || Object.values(props).flatMap(p => (p && p.enum) || []);
+  const props = t.parameters || (t.inputSchema && t.inputSchema.properties) || {{}};
+  const params = Object.keys(props);
+  const pdescs = Object.values(props).map(p => (p && p.description) || "").filter(Boolean);
+  const enums = Object.values(props).flatMap(p => (p && p.enum) || []);
   return [t.name, t.title || "", t.description || "", ...params, ...pdescs, ...enums].join(" ");
 }}
 
@@ -1144,11 +1183,11 @@ function esc(s) {{
 function initHeader() {{
   document.getElementById("srcCommit").textContent = (DATA.source.commit || "").slice(0, 10);
   const badges = [
-    `公式実在ツール: ${{DATA.catalog.length}} 件`,
+    `合成一覧: ${{DATA.catalog.length}} 件`,
     `入力スキーマ総量: ${{Math.round(DATA.total_input_schema_chars / 1000)}}K文字`,
     `初見192問 × AI検索語（Opus 5.6 / GPT-6.2-sol）`,
     `24問 × 4モデル（英語ヒント・再検索・名前一覧）`,
-    `更新: ${{DATA.agent_192.generated_at_utc || DATA.results.generated_at_utc}}`
+    `検索語ログ: ${{DATA.agent_192.generated_at_utc || DATA.results.generated_at_utc}}`
   ];
   document.getElementById("headerBadges").innerHTML = badges.map(b => `<span class="badge">${{esc(b)}}</span>`).join("");
 
@@ -1162,12 +1201,12 @@ function initHeader() {{
   const gptEmbJa = e192["gpt-6.2-sol"] ? `${{e192["gpt-6.2-sol"].totals.official}} → ${{e192["gpt-6.2-sol"].totals.en_ja}}` : "189 → 187";
 
   const kpis = [
-    ["初見192問・公式BM25 Top-5（生文 → AI検索語）", `${{rawOff}}/192 → ${{opusOff}}/192`, "Opus 5.6（日本語96/96を純英語検索、正式名直書き0件）"],
-    ["日本語1文追記の効果（Opus 5.6 / BM25）", `${{opusEn}}/192 → ${{opusJa}}/192 (-2)`, "旧・生文の+14件は幻。英語クエリで文書長ペナルティ自爆"],
+    ["初見192問・原文BM25 Top-5（生文 → AI検索語）", `${{rawOff}}/192 → ${{opusOff}}/192`, "Opus 5.6（日本語96/96を純英語検索、正式名直書き0件）"],
+    ["英語改稿 → 日本語追記（Opus 5.6 / BM25）", `${{opusEn}}/192 → ${{opusJa}}/192`, "H125 は5→10位、H142 は5→6位。依頼の生文では92→105件"],
     ["軽量モデルの日本語12問：英語検索ヒント1行の効果", "7/12 → 10/12", "gemma4:e4b-it-qat（説明文改変ゼロで純英語12/12化）"],
-    ["埋め込み検索(bge-m3)でも日本語追記で後退", gptEmbJa, "GPT-6.2-sol 192問（gained 2 / lost 4）。Opus 5.6も182→181"],
-    ["1回目BM25未発見18件の再検索挽回率（フロンティア）", "17/18件（黙誤選択 0）", "Opus 9/10・GPT 8/8挽回。ただし全17件が公式ツール名を記憶"],
-    ["名前一覧提示（Claude Code型・24問）", "24/24 (100%)", "Opus 5.6 / GPT-6.2-sol ともに1ターン目で正解を直接指定"]
+    ["bge-m3（公式原文 → 日英併記）", gptEmbJa, "GPT-6.2-sol 192問（gained 2 / lost 4）。Opus 5.6も182→181"],
+    ["1回目BM25未発見18件の再検索挽回率（フロンティア）", "17/18件（候補の再取得）", "Opus 9/10・GPT 8/8挽回。再検索語17件に正式名あり"],
+    ["名前一覧提示（模擬・24問）", "24/24 (100%)", "Opus 5.6 / GPT-6.2-sol ともに1ターン目で正解を直接指定"]
   ];
   document.getElementById("kpiGrid").innerHTML = kpis.map(([k,v,d]) =>
     `<div class="card"><div class="k">${{esc(k)}}</div><div class="v">${{esc(v)}}</div><div class="note">${{esc(d)}}</div></div>`
@@ -1184,8 +1223,8 @@ function renderAgentSections() {{
   const e = DATA.agent_192.embed_summary || {{}};
   const rows192 = [
     ["旧・利用者の生文そのまま", "raw_prompt", "0/96", "0/192"],
-    ["実製品・Claude Opus 5.6", "opus-5.6", "96/96 (100%)", "0/192 (0%)"],
-    ["実製品・GPT-6.2-sol", "gpt-6.2-sol", "73/96 (23日英)", "90/192 (47%)"],
+    ["保存検索語・Claude Opus 5.6", "opus-5.6", "96/96 (100%)", "0/192 (0%)"],
+    ["保存検索語・GPT-6.2-sol", "gpt-6.2-sol", "73/96 (23日英)", "90/192 (47%)"],
   ].map(([label, key, jaEn, exName]) => {{
     const bm = b[key]; const em = e[key];
     if (!bm || !em) return "";
@@ -1209,14 +1248,14 @@ function renderAgentSections() {{
         <tr>
           <th>検索語の生成元</th><th>日本語→純英語</th><th>正式ツール名直書き</th>
           <th>改変4ツール・英<br>(公式→英→英+日)</th><th>改変4ツール・日<br>(公式→英→英+日)</th>
-          <th>隣接12ツール・日<br>(公式BM25)</th><th>BM25 合計<br>(公式→英→英+日)</th><th>bge-m3 合計<br>(公式→英→英+日)</th>
+          <th>隣接12ツール・日<br>(原文BM25)</th><th>BM25 合計<br>(公式→英→英+日)</th><th>bge-m3 合計<br>(公式→英→英+日)</th>
         </tr>
       </thead>
       <tbody>${{rows192}}</tbody>
     </table>
     <p class="note" style="margin-top:8px;">
       別解許容（同等ツール <code>add_comment_to_pending_review</code>・<code>add_issue_comment_reaction</code>・<code>create_issue</code> 等も正解に含める感度分析）でも Opus 5.6 は 185→186→184/192、GPT-6.2-sol は 185→188→189/192 で結論は変わりません。
-      日本語1文追記による Opus 5.6 の2件脱落は <code>H036</code>（<code>create issue comment</code>, 5位→6位）と <code>H142</code>（<code>add pull request comment not review comment</code>, 5位→6位）。説明文のトークン長が 96→133 へ膨らみ BM25 文書長ペナルティで落ちました。
+      Opus 5.6 の H036 は 5→6→6位で、英語改稿時に圏外。日本語追記時に圏外へ移ったのは H125（10→5→10位）と H142（5→5→6位）です。表の「喪失」は公式原文から日英併記までの比較です。
     </p>`;
 
   const a24 = DATA.agent_24 || {{}};
@@ -1228,7 +1267,7 @@ function renderAgentSections() {{
   const q2e = le["qwen2.5:latest"] || {{hits_ja:8, pure_en:12}};
   document.getElementById("agent24Box").innerHTML = `
     <table>
-      <thead><tr><th>モデル / 条件（公式原文・製品準拠BM25 Top-5）</th><th>英語 (12)</th><th>日本語 (12)</th><th>合計 (24)</th><th>備考</th></tr></thead>
+      <thead><tr><th>モデル / 条件（公式原文・ローカルBM25 Top-5）</th><th>英語 (12)</th><th>日本語 (12)</th><th>合計 (24)</th><th>備考</th></tr></thead>
       <tbody>
         <tr><td>旧・利用者の生文そのまま</td><td>11/12</td><td><span class="pill p-missed_by_search">1/12 (8.3%)</span></td><td>12/24</td><td class="note">日本語依頼の91.7%が未発見に見えた旧基準</td></tr>
         <tr><td class="mono">gemma4:e4b-it-qat (中立プロンプト)</td><td>${{g4.hits.en}}/12</td><td>${{g4.hits.ja}}/12</td><td><strong>${{g4.hits.en+g4.hits.ja}}/24</strong></td><td class="note">日本語→純英語 ${{g4.ja_pure_en}}/12。残りは日本語クエリで0点脱落</td></tr>
@@ -1236,7 +1275,7 @@ function renderAgentSections() {{
         <tr><td class="mono">qwen2.5:latest (中立プロンプト)</td><td>${{q2.hits.en}}/12</td><td>${{q2.hits.ja}}/12</td><td><strong>${{q2.hits.en+q2.hits.ja}}/24</strong></td><td class="note">日本語→純英語 ${{q2.ja_pure_en}}/12</td></tr>
         <tr><td class="mono">qwen2.5:latest (+英語検索ヒント1行)</td><td>${{q2.hits.en}}/12</td><td>${{q2e.hits_ja}}/12 (66.7%)</td><td><strong>${{q2.hits.en+q2e.hits_ja}}/24</strong></td><td class="note">純英語12/12化。残る未発見は用語ズレ（PRコメント・secret scanning等）</td></tr>
         <tr><td class="mono">Claude Opus 5.6 (1回検索 → 再検索 / 名前一覧)</td><td>11/12 → <strong>12/12</strong></td><td><strong>12/12</strong></td><td><strong>23/24 → 24/24</strong></td><td class="note">唯一落ちた T01_en(7位) を再検索で2位挽回。名前一覧も24/24</td></tr>
-        <tr><td class="mono">GPT-6.2-sol (1回検索 / 名前一覧)</td><td><strong>12/12</strong></td><td><strong>12/12</strong></td><td><strong>24/24</strong></td><td class="note">日英併記＋事前知識で1発24/24。名前一覧も24/24</td></tr>
+        <tr><td class="mono">GPT-6.2-sol (1回検索 / 名前一覧)</td><td><strong>12/12</strong></td><td><strong>12/12</strong></td><td><strong>24/24</strong></td><td class="note">初回検索で24/24。名前一覧も24/24</td></tr>
       </tbody>
     </table>`;
 
@@ -1250,12 +1289,12 @@ function renderAgentSections() {{
         <p class="note" style="color:var(--text);margin:6px 0 0;">PR通常会話欄コメントを担う <code>add_issue_comment</code>（名前に issue のみ）は、Opus 5.6（T01_en 7位・H022 7位・H125 10位）でも gemma4・qwen2.5（12位）でも1回目検索で脱落。ディレクトリ一覧を兼ねる <code>get_file_contents</code> は <code>list files in repository folder</code> で <strong>110位</strong> に落ちました。</p>
       </div>
       <div class="card">
-        <div class="k">② 重複・細分化ツールによる押し出し</div>
-        <p class="note" style="color:var(--text);margin:6px 0 0;"><code>issue_write</code> と <code>update_issue_labels</code> 等が同居するため、Opus 5.6 の <code>close issue and add label</code> は <strong>22位</strong>。GPT-6.2-sol が正式ツール名 <code>issue_write</code> そのものをクエリに含めた <code>H116</code> でも <strong>8位</strong> へ押し出されました。</p>
+        <div class="k">② 設定で切り替わるツール</div>
+        <p class="note">GPT の H116 で <code>issue_write</code> は合成158件なら8位、既定48件なら4位。<code>issues_granular</code> を有効にすると <code>update_issue_labels</code> などに置き換わり、検索対象から外れます。両方の同居は合成条件です。</p>
       </div>
       <div class="card">
-        <div class="k">③ 再検索は事前知識に依存する</div>
-        <p class="note" style="color:var(--text);margin:6px 0 0;">フロンティア2系統は1回目未発見18件（Opus ${{opMiss.length+1}}件・GPT ${{gpMiss.length}}件）で黙誤選択 <strong>0件</strong>、<strong>17/18件</strong> を再検索で挽回（H155は妥当な代替 <code>get_repository_tree</code> を選択）。ただし全17件の2回目クエリに公式ツール名が現れており、事前学習に無い自作MCPでは再現しません。</p>
+        <div class="k">③ 再検索語に含まれた名前</div>
+        <p class="note">24問と192問の初回未発見18件のうち、再検索で17件が圏内に戻りました。全17件で正式名が検索語に含まれました。残る H155 では別のツールを選びました。実行結果や、名前を知っていた理由は調べていません。</p>
       </div>
     </div>`;
 }}
@@ -1439,6 +1478,21 @@ function runOwn() {{
   }}
 }}
 
+function replayComments(tools) {{
+  const r = DATA.replay;
+  const setList = (id, edits) => {{
+    const changed = tools.map(t => ({{ ...t, description: edits[t.name] ?? t.description }}));
+    document.getElementById(id).value = JSON.stringify({{ tools: changed }}, null, 1);
+  }};
+  setList("ownBefore", r.english);
+  setList("ownAfter", r.bilingual);
+  document.getElementById("ownTasks").value = Object.values(r.queries).map(q => "add_issue_comment: " + q).join("\\n");
+  runOwn();
+}}
+document.getElementById("replayDefault").addEventListener("click", () => replayComments(DATA.replay.default));
+document.getElementById("replayGranular").addEventListener("click", () => replayComments(DATA.replay.granular));
+document.getElementById("replayUnion").addEventListener("click", () => replayComments(DATA.catalog));
+
 function fillOwnSample() {{
   const tool = ([name, description]) => ({{ name, description, inputSchema: {{ type: "object", properties: {{ id: {{ type: "string" }} }} }} }});
   const before = [["refund_payment", "Return money for a payment."], ["cancel_order", "Stop an order before it ships."], ["pause_order", "Hold an order until a date. The customer can cancel the hold."], ["return_order", "Start a return for a delivered order. You can cancel a return."], ["split_order", "Split an order into two shipments."], ["cancel_subscription", "Cancel a subscription."], ["update_subscription", "Change the plan of a subscription, or cancel a planned change."], ["cancel_shipment", "Cancel a courier pickup for a shipment."], ["cancel_quote", "Cancel a quote a customer asked for."]].map(tool);
@@ -1506,6 +1560,8 @@ def main():
 
     p_cmp = sub.add_parser("compare", help="Compare search ranks before and after a description change; exit 2 if a query is lost")
     p_cmp.add_argument("--before", default=str(DEFAULT_TOOLS), help="tools/list JSON before the change")
+    p_cmp.add_argument("--baseline-rewrites", default="", help="Apply this description map to the before side only. Both maps start from --before.")
+    p_cmp.add_argument("--present-only", action="store_true", help="Report and exclude tasks whose expected tool was absent from --before")
     p_cmp.add_argument("--after", default="", help="tools/list JSON after the change")
     p_cmp.add_argument("--rewrites", default="", help="JSON of {tool_name: new description}, instead of --after")
     p_cmp.add_argument("--tasks", default=str(DEFAULT_TASKS), help="JSON, or text lines of tool_name<TAB>query_or_request")

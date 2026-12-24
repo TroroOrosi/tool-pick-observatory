@@ -237,5 +237,41 @@ class TestSearchRegression(unittest.TestCase):
         self.assertEqual(a192["bm25_summary"]["opus-5.6"]["totals"]["en_ja"], 182)
 
 
+class TestPairedReplay(unittest.TestCase):
+    def replay(self, *extra):
+        result = subprocess.run(
+            [sys.executable, "-I", "-X", "utf8", str(Path(toolpick.__file__)), "compare",
+             "--tasks", "data/tasks_heldout.json", "--queries", "data/agent_heldout_192.json",
+             "--queries-model", "opus-5.6", "--rewrites", "data/rewrites.json", *extra],
+            cwd=toolpick.ROOT, capture_output=True, encoding="utf-8")
+        return result.returncode, result.stdout + result.stderr
+
+    def test_origin_of_each_loss(self):
+        for args, totals, first, rank in [
+            ([], "183/192 -> 182/192", "H036", "5 -> 6"),
+            (["--baseline-rewrites", "data/rewrites_en.json"], "184/192 -> 182/192", "H125", "5 -> 10"),
+        ]:
+            code, text = self.replay(*args)
+            self.assertEqual(code, 2, text)
+            self.assertIn(totals, text)
+            self.assertIn("LOST (found before, not after): 2", text)
+            self.assertIn(first + "  add_issue_comment  rank " + rank, text)
+            self.assertIn("H142  add_issue_comment  rank 5 -> 6", text)
+
+    def test_real_catalogs(self):
+        for setting, expected, totals in [
+            ("default", 0, "93/96 -> 93/96"),
+            ("granular", 2, "106/108 -> 105/108"),
+        ]:
+            args = ["--before", f"data/github_2.4.2_{setting}.json",
+                    "--baseline-rewrites", "data/rewrites_en.json"]
+            self.assertIn("Expected tools not found", self.replay(*args)[1])
+            code, text = self.replay(*args, "--present-only")
+            self.assertEqual(code, expected, text)
+            self.assertIn(totals, text)
+            if expected:
+                self.assertIn("H125  add_issue_comment  rank 2 -> 6", text)
+
+
 if __name__ == "__main__":
     unittest.main()
