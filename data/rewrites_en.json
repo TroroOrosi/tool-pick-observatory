@@ -1,0 +1,9 @@
+{
+  "description": "rewrites.json without its Japanese sentences.",
+  "rewrites": {
+    "add_issue_comment": "Post a general conversation comment (such as LGTM, verification note, or status update) and/or reaction on a GitHub issue or pull request main conversation thread. Use this tool for pull request general comments (pass the pull request number as issue_number) whenever the user is NOT asking for an inline diff review comment.",
+    "hide_issue_comment": "Hide (minimize) an off-topic or spam comment on an issue or in the main conversation thread of a pull request (not an inline diff review comment).",
+    "get_job_logs": "Download and read the actual failure/error log text (tail lines) for failed CI workflow jobs in a GitHub Actions workflow run.",
+    "get_file_blame": "Get git blame information for a file to find out which commit and author last modified specific line ranges (start_line to end_line)."
+  }
+}

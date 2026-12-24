@@ -1,0 +1,1741 @@
+{
+ "version": "1.0",
+ "description": "Requests written by two AIs (Gemini, Grok) that saw only the official descriptions of 16 tools, never the rewrites. Each request was labelled again by a different AI (Codex for Gemini's, Gemini for Grok's); only requests with matching labels are in `tasks`, the rest are in `dropped`. Claude then read all of them and found no wrong label. The labelling AIs ran in a folder that also held the answers, so treat the agreement as a check, not as an independent measurement.",
+ "rewritten_tools": [
+  "add_issue_comment",
+  "get_file_blame",
+  "get_job_logs",
+  "hide_issue_comment"
+ ],
+ "tasks": [
+  {
+   "author": "gemini",
+   "expected_tool": "get_file_blame",
+   "lang": "ja",
+   "prompt": "akira/core-api の internal/auth/token.go の80行目から115行目、誰がどのコミットで最後に書き換えたか調べて。",
+   "id": "H001",
+   "second_label": "get_file_blame",
+   "labeller": "codex"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "issue_write",
+   "lang": "ja",
+   "prompt": "cli/cli の issue 12、タイトルを「Windows でパスが化ける」に。本文の回避策の段は削る。コメント欄は触らない",
+   "id": "H002",
+   "second_label": "issue_write",
+   "labeller": "gemini"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "get_commit",
+   "lang": "en",
+   "prompt": "91ab33d4c0 in cli/cli — parents, stats, verification status if it's there",
+   "id": "H003",
+   "second_label": "get_commit",
+   "labeller": "gemini"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "actions_run_trigger",
+   "lang": "ja",
+   "prompt": "tsubasa/shop-front の deploy-staging ワークフローを develop ブランチで手動起動して。",
+   "id": "H004",
+   "second_label": "actions_run_trigger",
+   "labeller": "codex"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "issue_write",
+   "lang": "en",
+   "prompt": "fastapi/fastapi issue 19: retitle to \"Dependency cache ignores scope\" and remove the assignees. the issue itself, not a comment under it",
+   "id": "H005",
+   "second_label": "issue_write",
+   "labeller": "gemini"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "unhide_issue_comment",
+   "lang": "en",
+   "prompt": "nodejs/node issue 12 comment 300192 got minimized by mistake, restore it",
+   "id": "H006",
+   "second_label": "unhide_issue_comment",
+   "labeller": "gemini"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "actions_run_trigger",
+   "lang": "en",
+   "prompt": "wipe run 33019's log archive on acme/legacy-monorepo. legal asked, don't cancel the run itself",
+   "id": "H007",
+   "second_label": "actions_run_trigger",
+   "labeller": "gemini"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "update_issue_comment",
+   "lang": "en",
+   "prompt": "Change the text of conversation comment 44556677 on PR #201 in slate/backend to add the link to the staging dashboard.",
+   "id": "H008",
+   "second_label": "update_issue_comment",
+   "labeller": "codex"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "actions_list",
+   "lang": "ja",
+   "prompt": "midori/backend-core に登録されてるワークフロー全部見せて。",
+   "id": "H009",
+   "second_label": "actions_list",
+   "labeller": "codex"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "get_job_logs",
+   "lang": "en",
+   "prompt": "lint job 10029 on biomejs/biome failed, dump that job's log",
+   "id": "H010",
+   "second_label": "get_job_logs",
+   "labeller": "gemini"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "add_issue_comment",
+   "lang": "ja",
+   "prompt": "hoshi/docs-site の Issue #204 に「手元のNode 22でも再現しました、調査引き取ります」ってコメント書いといて。",
+   "id": "H011",
+   "second_label": "add_issue_comment",
+   "labeller": "codex"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "actions_get",
+   "lang": "en",
+   "prompt": "Check artifact 7721940 in northwind/mobile-app, I need its size and expiration timestamp.",
+   "id": "H012",
+   "second_label": "actions_get",
+   "labeller": "codex"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "get_file_contents",
+   "lang": "ja",
+   "prompt": "ryo/infra-terraform の modules/vpc ディレクトリの下にどんなファイルが入ってるか見たい。",
+   "id": "H013",
+   "second_label": "get_file_contents",
+   "labeller": "codex"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "hide_issue_comment",
+   "lang": "en",
+   "prompt": "Tuck away the off-topic comment 71829304 on issue #512 in pine/tracker.",
+   "id": "H014",
+   "second_label": "hide_issue_comment",
+   "labeller": "codex"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "hide_pull_request_review_comment",
+   "lang": "ja",
+   "prompt": "jun/search-worker のPR #42 の変更行へのレビューコメント 29384756、前提が変わって古くなったから隠してくれる？",
+   "id": "H015",
+   "second_label": "hide_pull_request_review_comment",
+   "labeller": "codex"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "actions_run_trigger",
+   "lang": "ja",
+   "prompt": "shop/storefront の run 55109、落ちたジョブだけもう一回流して",
+   "id": "H016",
+   "second_label": "actions_run_trigger",
+   "labeller": "gemini"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "issue_write",
+   "lang": "en",
+   "prompt": "File a bug ticket in acme/billing-ui titled \"Invoice PDF breaks on non-ASCII customer names\", assign it to @ken, and add the bug and p1 labels.",
+   "id": "H017",
+   "second_label": "issue_write",
+   "labeller": "codex"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "unhide_issue_comment",
+   "lang": "ja",
+   "prompt": "haruka/issue-hub の Issue #174 でさっき間違えて隠しちゃったコメント 90283741 を元の表示に戻して。",
+   "id": "H018",
+   "second_label": "unhide_issue_comment",
+   "labeller": "codex"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "actions_run_trigger",
+   "lang": "ja",
+   "prompt": "ren/auth-service でさっき落ちたラン 33910482、一時的なネットワークエラーっぽいので再実行かけといて。",
+   "id": "H019",
+   "second_label": "actions_run_trigger",
+   "labeller": "codex"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "add_issue_comment",
+   "lang": "en",
+   "prompt": "react 👍 on comment 7719203, golang/go issue 55100",
+   "id": "H020",
+   "second_label": "add_issue_comment",
+   "labeller": "gemini"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "get_job_logs",
+   "lang": "en",
+   "prompt": "homebrew/brew run 229184 went red. pull the logs from whichever jobs failed",
+   "id": "H021",
+   "second_label": "get_job_logs",
+   "labeller": "gemini"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "add_issue_comment",
+   "lang": "ja",
+   "prompt": "takumi/inventory-api のPR #153 の会話欄（コード差分じゃなくて通常のコメント欄）に、QA環境へのデプロイ完了したって投稿して。",
+   "id": "H022",
+   "second_label": "add_issue_comment",
+   "labeller": "codex"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "get_job_logs",
+   "lang": "ja",
+   "prompt": "shota/data-pipeline のジョブ 30491822 の実行ログを確認して、最後のスタックトレースどうなってるか見たい。",
+   "id": "H023",
+   "second_label": "get_job_logs",
+   "labeller": "codex"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "actions_list",
+   "lang": "ja",
+   "prompt": "kaze/ios-app のラン 90231145 の中で走ったジョブを一覧で出してもらえる？",
+   "id": "H024",
+   "second_label": "actions_list",
+   "labeller": "codex"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "actions_get",
+   "lang": "ja",
+   "prompt": "haru/web-portal のジョブ 66301984、ログ本体じゃなくて開始時刻とステップごとの成否だけ見てくれる？",
+   "id": "H025",
+   "second_label": "actions_get",
+   "labeller": "codex"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "hide_pull_request_review_comment",
+   "lang": "en",
+   "prompt": "Collapse inline diff review comment 88273615 on PR #241 in acme/core-lib as resolved—we already addressed it in the latest push.",
+   "id": "H026",
+   "second_label": "hide_pull_request_review_comment",
+   "labeller": "codex"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "update_issue_comment",
+   "lang": "ja",
+   "prompt": "kana/web-core のPR #76 の通常会話コメント 87654321 を編集して、末尾に「※ステージング検証済み」を付け足しておいて。",
+   "id": "H027",
+   "second_label": "update_issue_comment",
+   "labeller": "codex"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "get_commit",
+   "lang": "ja",
+   "prompt": "kubernetes/kubernetes、9af31bc の変更ファイルが切れてる。続きのページ",
+   "id": "H028",
+   "second_label": "get_commit",
+   "labeller": "gemini"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "update_issue_comment",
+   "lang": "en",
+   "prompt": "conversation comment 22910 on cli/cli PR 15 says \"marge\", fix that to \"merge\". leave any review threads",
+   "id": "H029",
+   "second_label": "update_issue_comment",
+   "labeller": "gemini"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "get_commit",
+   "lang": "en",
+   "prompt": "Pull the details for commit d4e82b01a9c3 in redwood/billing, I want to see the diff stats and author info.",
+   "id": "H030",
+   "second_label": "get_commit",
+   "labeller": "codex"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "add_pull_request_review_comment",
+   "lang": "ja",
+   "prompt": "tokio-rs/axum の PR 17、保留中のレビューに Cargo.toml 40行へのコメントを足す。dev-deps が足りない",
+   "id": "H031",
+   "second_label": "add_pull_request_review_comment",
+   "labeller": "gemini"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "get_file_blame",
+   "lang": "ja",
+   "prompt": "kenji/worker-rs の src/queue/retry.rs の200行目あたり、この定数いじったの誰のコミット？",
+   "id": "H032",
+   "second_label": "get_file_blame",
+   "labeller": "codex"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "issue_write",
+   "lang": "en",
+   "prompt": "Close issue #619 in tundra/cli and remove the needs-triage label since it's a duplicate of #580.",
+   "id": "H033",
+   "second_label": "issue_write",
+   "labeller": "codex"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "actions_get",
+   "lang": "ja",
+   "prompt": "workflow id 18442 の定義見たい。medley/clinic-api の nightly-sync",
+   "id": "H034",
+   "second_label": "actions_get",
+   "labeller": "gemini"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "get_job_logs",
+   "lang": "ja",
+   "prompt": "mei/mobile-ci でワークフロー実行 51928374 が失敗してるから、落ちたジョブのログまとめて引っ張ってきて。",
+   "id": "H035",
+   "second_label": "get_job_logs",
+   "labeller": "codex"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "add_issue_comment",
+   "lang": "ja",
+   "prompt": "vitejs/vite の issue 87 に「macOS 15 でも同じとこで死ぬ」って書いといて",
+   "id": "H036",
+   "second_label": "add_issue_comment",
+   "labeller": "gemini"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "issue_write",
+   "lang": "ja",
+   "prompt": "golang/go の 88 をクローズして wontfix を付けて",
+   "id": "H037",
+   "second_label": "issue_write",
+   "labeller": "gemini"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "get_commit",
+   "lang": "ja",
+   "prompt": "golang/go の c0ffee12、メッセージと触ったファイル",
+   "id": "H038",
+   "second_label": "get_commit",
+   "labeller": "gemini"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "add_pull_request_review_comment",
+   "lang": "ja",
+   "prompt": "riku/etl-jobs のPR #14 で保留中の自分のレビューに、parser/csv.py の102行目へ「UTF-8 BOM付きファイルだとコケそう」ってコメント入れたい。",
+   "id": "H039",
+   "second_label": "add_pull_request_review_comment",
+   "labeller": "codex"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "add_pull_request_review_comment",
+   "lang": "ja",
+   "prompt": "natsuki/frontend のPR #92 の下書きレビューに、src/hooks/useCart.ts の33行目へのレビューコメントとして「依存配列にuserId足した方が安全」と追加しておいて。",
+   "id": "H040",
+   "second_label": "add_pull_request_review_comment",
+   "labeller": "codex"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "list_commits",
+   "lang": "ja",
+   "prompt": "hiro/admin-panel の feature/dark-mode ブランチにどんなコミット積まれてるか履歴を並べて。",
+   "id": "H041",
+   "second_label": "list_commits",
+   "labeller": "codex"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "get_commit",
+   "lang": "en",
+   "prompt": "Which files were modified in commit 9a10bc4 in kite/sync-daemon?",
+   "id": "H042",
+   "second_label": "get_commit",
+   "labeller": "codex"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "update_issue_comment",
+   "lang": "en",
+   "prompt": "golang/go issue 12, comment 44521, replace the benchmark numbers in that comment body",
+   "id": "H043",
+   "second_label": "update_issue_comment",
+   "labeller": "gemini"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "update_issue_comment",
+   "lang": "ja",
+   "prompt": "yuuta/infra-scripts の Issue #59 のコメント 39485712 の中身直してほしい、設定例のリージョンを us-east-1 から ap-northeast-1 に変更して。",
+   "id": "H044",
+   "second_label": "update_issue_comment",
+   "labeller": "codex"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "hide_pull_request_review_comment",
+   "lang": "en",
+   "prompt": "hide review comment 4455 on the changed lines of gohugoio/hugo PR 90. diff comment, leave the conversation alone",
+   "id": "H045",
+   "second_label": "hide_pull_request_review_comment",
+   "labeller": "gemini"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "merge_pull_request",
+   "lang": "en",
+   "prompt": "kubernetes/kubernetes PR 2401 is approved, rebase-merge it",
+   "id": "H046",
+   "second_label": "merge_pull_request",
+   "labeller": "gemini"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "unhide_issue_comment",
+   "lang": "ja",
+   "prompt": "masato/core-server のPR #83 の会話欄で折りたたまれているコメント 61524389、やっぱり重要な前提が書いてあったから再表示して。",
+   "id": "H047",
+   "second_label": "unhide_issue_comment",
+   "labeller": "codex"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "actions_list",
+   "lang": "en",
+   "prompt": "What downloadable build artifacts came out of run 44219801 in delta-labs/desktop-client?",
+   "id": "H048",
+   "second_label": "actions_list",
+   "labeller": "codex"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "list_commits",
+   "lang": "en",
+   "prompt": "last 40 commits on main, fastapi/fastapi, subjects and shas",
+   "id": "H049",
+   "second_label": "list_commits",
+   "labeller": "gemini"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "add_issue_comment",
+   "lang": "ja",
+   "prompt": "facebook/react issue 14、コメント 220184 に eyes 付けて",
+   "id": "H050",
+   "second_label": "add_issue_comment",
+   "labeller": "gemini"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "actions_list",
+   "lang": "en",
+   "prompt": "What CI workflows are configured in stripe-clone/checkout-svc?",
+   "id": "H051",
+   "second_label": "actions_list",
+   "labeller": "codex"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "hide_issue_comment",
+   "lang": "ja",
+   "prompt": "yui/helpdesk の Issue #88 のコメント 31902847、本題と関係ない雑談なのでオフ・トピックとして非表示にしてくれる？",
+   "id": "H052",
+   "second_label": "hide_issue_comment",
+   "labeller": "codex"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "add_pull_request_review_comment",
+   "lang": "en",
+   "prompt": "on the review i'm still writing for grafana/mimir PR 318, left side of go.mod line 12, that module is retracted",
+   "id": "H053",
+   "second_label": "add_pull_request_review_comment",
+   "labeller": "gemini"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "actions_list",
+   "lang": "en",
+   "prompt": "for run 662190 on homebrew/brew, list the jobs and whatever artifacts that run published",
+   "id": "H054",
+   "second_label": "actions_list",
+   "labeller": "gemini"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "merge_pull_request",
+   "lang": "ja",
+   "prompt": "yuma/payments-api のPR #314、承認もCIも通ったから squash でマージしちゃって。",
+   "id": "H055",
+   "second_label": "merge_pull_request",
+   "labeller": "codex"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "hide_pull_request_review_comment",
+   "lang": "en",
+   "prompt": "tailwindlabs/tailwindcss PR 42, outdated inline comment 991827 on css/preflight.css, collapse that review note",
+   "id": "H056",
+   "second_label": "hide_pull_request_review_comment",
+   "labeller": "gemini"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "add_issue_comment",
+   "lang": "en",
+   "prompt": "comment on prisma/prisma issue 1288: repro passes on 5.22 and blows up on 6.1",
+   "id": "H057",
+   "second_label": "add_issue_comment",
+   "labeller": "gemini"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "list_commits",
+   "lang": "ja",
+   "prompt": "hashicorp/terraform の release/1.4、12月に入ったコミットだけ",
+   "id": "H058",
+   "second_label": "list_commits",
+   "labeller": "gemini"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "update_issue_comment",
+   "lang": "ja",
+   "prompt": "cli/cli PR 44 の会話コメント 77821、「marge」を「merge」に。レビューの行コメントは変えない",
+   "id": "H059",
+   "second_label": "update_issue_comment",
+   "labeller": "gemini"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "get_file_blame",
+   "lang": "ja",
+   "prompt": "shadcn-ui/ui の components/Button.tsx、上から40行だけでいいから各行の sha",
+   "id": "H060",
+   "second_label": "get_file_blame",
+   "labeller": "gemini"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "update_issue_comment",
+   "lang": "en",
+   "prompt": "Rewrite comment 60718293 on issue #94 in dune/analytics so it says May 12 instead of May 5 for the rollout date.",
+   "id": "H061",
+   "second_label": "update_issue_comment",
+   "labeller": "codex"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "update_issue_comment",
+   "lang": "ja",
+   "prompt": "prisma/prisma issue 9、コメント 551002 の本文を「回避はやめて 6.2 で直った」に差し替え",
+   "id": "H062",
+   "second_label": "update_issue_comment",
+   "labeller": "gemini"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "hide_pull_request_review_comment",
+   "lang": "ja",
+   "prompt": "sota/api-client のPR #95 のコード差分についてるインラインレビューコメント 73829104、もう修正済みだから resolved として折りたたんで。",
+   "id": "H063",
+   "second_label": "hide_pull_request_review_comment",
+   "labeller": "codex"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "hide_pull_request_review_comment",
+   "lang": "en",
+   "prompt": "minimize inline comment 72881 on rust-lang/rust PR 1500, the one sitting on library/alloc/src/vec/mod.rs in the diff. the nit is wrong",
+   "id": "H064",
+   "second_label": "hide_pull_request_review_comment",
+   "labeller": "gemini"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "get_commit",
+   "lang": "ja",
+   "prompt": "momo/payment-core のコミット 4b8d19e の中身を詳しく見せて。変更ファイルとコミットメッセージ全文が知りたい。",
+   "id": "H065",
+   "second_label": "get_commit",
+   "labeller": "codex"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "unhide_issue_comment",
+   "lang": "en",
+   "prompt": "Make the collapsed conversation comment 33445566 on PR #144 in birch/api visible again so everyone can see the benchmark numbers.",
+   "id": "H066",
+   "second_label": "unhide_issue_comment",
+   "labeller": "codex"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "hide_pull_request_review_comment",
+   "lang": "ja",
+   "prompt": "ayaka/design-kit のPR #163 のdiff上に重複して付いちゃったレビュー指摘 51908234 を非表示にしておいて。",
+   "id": "H067",
+   "second_label": "hide_pull_request_review_comment",
+   "labeller": "codex"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "get_file_blame",
+   "lang": "en",
+   "prompt": "Trace who introduced the retry timeout on lines 110-130 of src/http/client.ts in kestrel/sdk-js.",
+   "id": "H068",
+   "second_label": "get_file_blame",
+   "labeller": "codex"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "actions_run_trigger",
+   "lang": "ja",
+   "prompt": "sakura/batch の nightly、main で今すぐ起動して",
+   "id": "H069",
+   "second_label": "actions_run_trigger",
+   "labeller": "gemini"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "actions_run_trigger",
+   "lang": "ja",
+   "prompt": "aoi/batch-worker の実行 61209483、古いブランチのまま回っちゃってるから今すぐ止めて。",
+   "id": "H070",
+   "second_label": "actions_run_trigger",
+   "labeller": "codex"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "list_commits",
+   "lang": "en",
+   "prompt": "What commits landed on main in cedar/web-store this week?",
+   "id": "H071",
+   "second_label": "list_commits",
+   "labeller": "codex"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "actions_get",
+   "lang": "en",
+   "prompt": "What's the current status and step timing on job 310948271 in kuro/search-engine? Don't need the console output, just the job info.",
+   "id": "H072",
+   "second_label": "actions_get",
+   "labeller": "codex"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "list_commits",
+   "lang": "en",
+   "prompt": "Show me the last 20 commits on the release/3.4 branch in acme/payments.",
+   "id": "H073",
+   "second_label": "list_commits",
+   "labeller": "codex"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "get_job_logs",
+   "lang": "ja",
+   "prompt": "vercel/next.js の run 88441、赤いやつの出力を全部見たい",
+   "id": "H074",
+   "second_label": "get_job_logs",
+   "labeller": "gemini"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "hide_pull_request_review_comment",
+   "lang": "ja",
+   "prompt": "ruby/ruby の PR 19、parser.y に付いた古い行コメント 44109 を畳みたい",
+   "id": "H075",
+   "second_label": "hide_pull_request_review_comment",
+   "labeller": "gemini"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "actions_list",
+   "lang": "en",
+   "prompt": "what workflows does denoland/deno actually have checked in?",
+   "id": "H076",
+   "second_label": "actions_list",
+   "labeller": "gemini"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "update_issue_comment",
+   "lang": "en",
+   "prompt": "Edit my comment 918273645 on issue #310 in acme/mobile to fix the typo in the curl command (change port 8080 to 8443).",
+   "id": "H077",
+   "second_label": "update_issue_comment",
+   "labeller": "codex"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "get_commit",
+   "lang": "ja",
+   "prompt": "yuzu/notification-svc のコミット 19e6c3a でどのファイルがいじられたかピンポイントで調べたい。",
+   "id": "H078",
+   "second_label": "get_commit",
+   "labeller": "codex"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "merge_pull_request",
+   "lang": "ja",
+   "prompt": "rina/landing-page のPR #62 をそのまま main にマージしておいてくれる？",
+   "id": "H079",
+   "second_label": "merge_pull_request",
+   "labeller": "codex"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "issue_write",
+   "lang": "ja",
+   "prompt": "kazuki/booking-app に新しくバグ起票して。タイトル「Safariで日付ピッカーが二重に開く」、ラベルは bug と frontend でお願い。",
+   "id": "H080",
+   "second_label": "issue_write",
+   "labeller": "codex"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "hide_issue_comment",
+   "lang": "en",
+   "prompt": "nodejs/node issue 12, comment 300192 is a drive-by +1, hide it",
+   "id": "H081",
+   "second_label": "hide_issue_comment",
+   "labeller": "gemini"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "get_file_contents",
+   "lang": "en",
+   "prompt": "Read package.json on the release-v2 branch of zenith/admin-ui.",
+   "id": "H082",
+   "second_label": "get_file_contents",
+   "labeller": "codex"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "get_file_contents",
+   "lang": "ja",
+   "prompt": "tsuki/web-client の main ブランチにある vite.config.ts の中身を読んで見せて。",
+   "id": "H083",
+   "second_label": "get_file_contents",
+   "labeller": "codex"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "add_pull_request_review_comment",
+   "lang": "ja",
+   "prompt": "kaede/order-service のPR #211 で作りかけのレビューに、service/discount.go の57行目へ「ゼロ除算のガード抜けてるかも」ってインライン指摘を足して。",
+   "id": "H084",
+   "second_label": "add_pull_request_review_comment",
+   "labeller": "codex"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "get_commit",
+   "lang": "en",
+   "prompt": "Inspect commit 7f3a91c in atlas/search-api—what files did it touch and what's the full commit message?",
+   "id": "H085",
+   "second_label": "get_commit",
+   "labeller": "codex"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "merge_pull_request",
+   "lang": "ja",
+   "prompt": "kei/sdk-python のPR #209、リベースマージして。",
+   "id": "H086",
+   "second_label": "merge_pull_request",
+   "labeller": "codex"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "add_pull_request_review_comment",
+   "lang": "ja",
+   "prompt": "biomejs/biome PR 640、出し切ってないレビューのまま src/parser.ts 88行目に「null 素通りしてる」って付けて",
+   "id": "H087",
+   "second_label": "add_pull_request_review_comment",
+   "labeller": "gemini"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "get_job_logs",
+   "lang": "en",
+   "prompt": "Workflow run 91827364 in orbit/web-platform went red—fetch all the failing job outputs for me.",
+   "id": "H088",
+   "second_label": "get_job_logs",
+   "labeller": "codex"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "actions_get",
+   "lang": "en",
+   "prompt": "Can you pull up the metadata for workflow run 984120553 in acme/billing-api—who kicked it off, which commit it ran on, and its conclusion?",
+   "id": "H089",
+   "second_label": "actions_get",
+   "labeller": "codex"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "merge_pull_request",
+   "lang": "en",
+   "prompt": "merge cli/cli pull 88 into main with a merge commit",
+   "id": "H090",
+   "second_label": "merge_pull_request",
+   "labeller": "gemini"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "update_issue_comment",
+   "lang": "ja",
+   "prompt": "sho/api-docs の Issue #122 にさっき投稿したコメント 54321987 の本文、URL間違ってたから https://status.example.com/v2 に書き換えて。",
+   "id": "H091",
+   "second_label": "update_issue_comment",
+   "labeller": "codex"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "get_commit",
+   "lang": "en",
+   "prompt": "show commit 7c2e9a1f on torvalds/linux, message author and which files moved",
+   "id": "H092",
+   "second_label": "get_commit",
+   "labeller": "gemini"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "unhide_issue_comment",
+   "lang": "en",
+   "prompt": "Restore comment 77382910 on issue #290 in acme/tracker—turns out it wasn't off-topic after all.",
+   "id": "H093",
+   "second_label": "unhide_issue_comment",
+   "labeller": "codex"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "add_pull_request_review_comment",
+   "lang": "en",
+   "prompt": "still drafting my review on rust-lang/cargo PR 902. on crates/util/src/graph.rs line 214 say the cycle check skips dev-dependencies",
+   "id": "H094",
+   "second_label": "add_pull_request_review_comment",
+   "labeller": "gemini"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "issue_write",
+   "lang": "ja",
+   "prompt": "tetsuya/ops-tools の Issue #115 の本文に再現手順「キャッシュ削除後に再ログイン」を追記して、担当者も @sato に変えて。",
+   "id": "H095",
+   "second_label": "issue_write",
+   "labeller": "codex"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "update_issue_comment",
+   "lang": "ja",
+   "prompt": "golang/go issue 70 のコメント 30011、本文の 12ms を 4ms に。issue 本文の方は触らない",
+   "id": "H096",
+   "second_label": "update_issue_comment",
+   "labeller": "gemini"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "get_file_contents",
+   "lang": "en",
+   "prompt": "list the files in crates/serde/src at tag v1.0.210, serde-rs/serde",
+   "id": "H097",
+   "second_label": "get_file_contents",
+   "labeller": "gemini"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "hide_issue_comment",
+   "lang": "en",
+   "prompt": "minimize comment 19028471 on microsoft/TypeScript issue 6402, it's a meme",
+   "id": "H098",
+   "second_label": "hide_issue_comment",
+   "labeller": "gemini"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "add_issue_comment",
+   "lang": "en",
+   "prompt": "Drop a thumbs-up reaction on comment 192837465 in vega/design-system so they know I agree.",
+   "id": "H099",
+   "second_label": "add_issue_comment",
+   "labeller": "codex"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "actions_list",
+   "lang": "ja",
+   "prompt": "sora-ops/k8s-manifests で release.yml が直近何回か動いた履歴を並べてほしい。",
+   "id": "H100",
+   "second_label": "actions_list",
+   "labeller": "codex"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "hide_pull_request_review_comment",
+   "lang": "en",
+   "prompt": "That duplicate code-review comment 44918273 left on the diff of PR #79 in glacier/engine is noisy, tuck it away as redundant.",
+   "id": "H101",
+   "second_label": "hide_pull_request_review_comment",
+   "labeller": "codex"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "add_issue_comment",
+   "lang": "en",
+   "prompt": "Post a quick note on issue #412 in pixelworks/renderer saying I reproduced it on macOS 15 and will dig in tomorrow.",
+   "id": "H102",
+   "second_label": "add_issue_comment",
+   "labeller": "codex"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "get_file_blame",
+   "lang": "ja",
+   "prompt": "hana/checkout-web の src/utils/tax.ts について、各行の最終変更者とコミット履歴をたどりたい。",
+   "id": "H103",
+   "second_label": "get_file_blame",
+   "labeller": "codex"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "hide_pull_request_review_comment",
+   "lang": "ja",
+   "prompt": "microsoft/vscode PR 77、src/diff.ts の変更行についてるインライン 33012 を最小化",
+   "id": "H104",
+   "second_label": "hide_pull_request_review_comment",
+   "labeller": "gemini"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "get_job_logs",
+   "lang": "en",
+   "prompt": "Pull the raw execution output from job 60192837 in spruce/compiler, the web UI is truncating the stack trace.",
+   "id": "H105",
+   "second_label": "get_job_logs",
+   "labeller": "codex"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "actions_run_trigger",
+   "lang": "en",
+   "prompt": "rerun only the failed jobs from run 8844221, kubernetes/test-infra",
+   "id": "H106",
+   "second_label": "actions_run_trigger",
+   "labeller": "gemini"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "hide_issue_comment",
+   "lang": "ja",
+   "prompt": "vitejs/vite issue 23 のコメント 88102、話がそれてるので最小化",
+   "id": "H107",
+   "second_label": "hide_issue_comment",
+   "labeller": "gemini"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "issue_write",
+   "lang": "ja",
+   "prompt": "mio/data-hub の Issue #408 をクローズして、整理のため wontfix ラベル付けておいて。",
+   "id": "H108",
+   "second_label": "issue_write",
+   "labeller": "codex"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "actions_get",
+   "lang": "en",
+   "prompt": "job 440218 in hashicorp/vault, still queued or did it finish? just the job object",
+   "id": "H109",
+   "second_label": "actions_get",
+   "labeller": "gemini"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "add_issue_comment",
+   "lang": "ja",
+   "prompt": "minato/cli-tool の Issue #77 に付いたコメント 88412093 に👍リアクション押しといてくれる？",
+   "id": "H110",
+   "second_label": "add_issue_comment",
+   "labeller": "codex"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "actions_list",
+   "lang": "ja",
+   "prompt": "myorg/web の deploy-preview、最近流れたやつ一覧で",
+   "id": "H111",
+   "second_label": "actions_list",
+   "labeller": "gemini"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "get_file_blame",
+   "lang": "ja",
+   "prompt": "date-fns/date-fns の main、src/utils/date.ts の 120〜160行、各行の最終変更",
+   "id": "H112",
+   "second_label": "get_file_blame",
+   "labeller": "gemini"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "add_issue_comment",
+   "lang": "en",
+   "prompt": "on PR 446 tailwindlabs/tailwindcss write in the conversation thread that design signed off. not a line comment on the diff",
+   "id": "H113",
+   "second_label": "add_issue_comment",
+   "labeller": "gemini"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "unhide_issue_comment",
+   "lang": "ja",
+   "prompt": "vitejs/vite の issue 23、コメント 88102 を再表示して。さっき畳んだやつ",
+   "id": "H114",
+   "second_label": "unhide_issue_comment",
+   "labeller": "gemini"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "list_commits",
+   "lang": "ja",
+   "prompt": "nao/store-backend の main ブランチの直近15件くらいのコミット一覧見せて。",
+   "id": "H115",
+   "second_label": "list_commits",
+   "labeller": "codex"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "issue_write",
+   "lang": "en",
+   "prompt": "close prisma/prisma#441 and stick labels bug and regression on it",
+   "id": "H116",
+   "second_label": "issue_write",
+   "labeller": "gemini"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "hide_pull_request_review_comment",
+   "lang": "ja",
+   "prompt": "gin-gonic/gin PR 256 のレビューコメント 8088。diff 上の指摘だから隠す。タイムラインは触らない",
+   "id": "H117",
+   "second_label": "hide_pull_request_review_comment",
+   "labeller": "gemini"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "merge_pull_request",
+   "lang": "ja",
+   "prompt": "prisma/prisma の 1288、approve 済だから rebase で入れて。コメントは書かない",
+   "id": "H118",
+   "second_label": "merge_pull_request",
+   "labeller": "gemini"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "add_pull_request_review_comment",
+   "lang": "en",
+   "prompt": "In my draft review for ember/web-app PR #618, comment on lines 120-128 of components/Modal.tsx suggesting we trap focus properly.",
+   "id": "H119",
+   "second_label": "add_pull_request_review_comment",
+   "labeller": "codex"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "hide_issue_comment",
+   "lang": "en",
+   "prompt": "Collapse comment 554433221 on issue #180 in maple/community-forum as spam.",
+   "id": "H120",
+   "second_label": "hide_issue_comment",
+   "labeller": "codex"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "hide_issue_comment",
+   "lang": "ja",
+   "prompt": "django/django issue 7、コメント 100293 がスパムなので畳んで",
+   "id": "H121",
+   "second_label": "hide_issue_comment",
+   "labeller": "gemini"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "actions_list",
+   "lang": "ja",
+   "prompt": "run 22881 についてるジョブと成果物、cookpad/global-web",
+   "id": "H122",
+   "second_label": "actions_list",
+   "labeller": "gemini"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "merge_pull_request",
+   "lang": "en",
+   "prompt": "squash-merge oven-sh/bun PR 1567, message \"fix: flaky watcher on macos\"",
+   "id": "H123",
+   "second_label": "merge_pull_request",
+   "labeller": "gemini"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "get_job_logs",
+   "lang": "ja",
+   "prompt": "oven-sh/bun、run 551002 のジョブ 77321。要約じゃなくログ本文",
+   "id": "H124",
+   "second_label": "get_job_logs",
+   "labeller": "gemini"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "add_issue_comment",
+   "lang": "ja",
+   "prompt": "oven-sh/bun の PR 903、タイムラインに「昼過ぎに入れる」って残して。行への指摘じゃない",
+   "id": "H125",
+   "second_label": "add_issue_comment",
+   "labeller": "gemini"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "get_file_contents",
+   "lang": "ja",
+   "prompt": "koto/ml-serving の src/predict/handler.py のコードそのまま開いてくれる？",
+   "id": "H126",
+   "second_label": "get_file_contents",
+   "labeller": "codex"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "unhide_issue_comment",
+   "lang": "en",
+   "prompt": "Uncollapse comment 81920345 on issue #52 in onyx/runtime, I hid the wrong one by mistake.",
+   "id": "H127",
+   "second_label": "unhide_issue_comment",
+   "labeller": "codex"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "merge_pull_request",
+   "lang": "ja",
+   "prompt": "gin-gonic/gin の 903 を main へ。マージコミットでお願い",
+   "id": "H128",
+   "second_label": "merge_pull_request",
+   "labeller": "gemini"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "list_commits",
+   "lang": "ja",
+   "prompt": "chika/docs-hub で develop ブランチの最近のコミットを50件ほどリストアップしてくれる？",
+   "id": "H129",
+   "second_label": "list_commits",
+   "labeller": "codex"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "merge_pull_request",
+   "lang": "ja",
+   "prompt": "nextauthjs/next-auth の PR 42、squash で。「fix: ログインの競合」",
+   "id": "H130",
+   "second_label": "merge_pull_request",
+   "labeller": "gemini"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "get_file_blame",
+   "lang": "en",
+   "prompt": "line-by-line last commit for Dockerfile on release/1.27, containerd/containerd",
+   "id": "H131",
+   "second_label": "get_file_blame",
+   "labeller": "gemini"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "get_file_blame",
+   "lang": "en",
+   "prompt": "who last changed lines 40 through 90 of internal/retry/backoff.go on main in grafana/grafana",
+   "id": "H132",
+   "second_label": "get_file_blame",
+   "labeller": "gemini"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "get_file_blame",
+   "lang": "en",
+   "prompt": "prisma/prisma packages/client/src/runtime/core/engines/library/Library.ts, blame just the first 30 lines on main",
+   "id": "H133",
+   "second_label": "get_file_blame",
+   "labeller": "gemini"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "unhide_issue_comment",
+   "lang": "ja",
+   "prompt": "eiko/portal-web の Issue #402 の非表示になってるコメント 18273645 の折りたたみを解除してほしい。",
+   "id": "H134",
+   "second_label": "unhide_issue_comment",
+   "labeller": "codex"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "get_job_logs",
+   "lang": "ja",
+   "prompt": "fastapi/fastapi、CI の job 2208 の出力が見たい。失敗した箇所",
+   "id": "H135",
+   "second_label": "get_job_logs",
+   "labeller": "gemini"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "get_file_contents",
+   "lang": "ja",
+   "prompt": "grafana/loki タグ v3.0.0 の cmd/server に何のファイルがある？",
+   "id": "H136",
+   "second_label": "get_file_contents",
+   "labeller": "gemini"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "list_commits",
+   "lang": "ja",
+   "prompt": "laravel/framework の develop、新しい順に30コミット",
+   "id": "H137",
+   "second_label": "list_commits",
+   "labeller": "gemini"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "unhide_issue_comment",
+   "lang": "ja",
+   "prompt": "django/django issue 7 の 100293、最小化を取り消して元の表示に戻して",
+   "id": "H138",
+   "second_label": "unhide_issue_comment",
+   "labeller": "gemini"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "get_job_logs",
+   "lang": "en",
+   "prompt": "raw log for job 882210, run 44109, astral-sh/uv. the text, not the job metadata",
+   "id": "H139",
+   "second_label": "get_job_logs",
+   "labeller": "gemini"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "get_commit",
+   "lang": "en",
+   "prompt": "e4b19c0 on apache/kafka has more changed files than the first page. get the next page of files for that commit",
+   "id": "H140",
+   "second_label": "get_commit",
+   "labeller": "gemini"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "merge_pull_request",
+   "lang": "en",
+   "prompt": "Squash and merge PR #482 in acme/checkout-svc now that CI is green and two reviewers approved.",
+   "id": "H141",
+   "second_label": "merge_pull_request",
+   "labeller": "codex"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "add_issue_comment",
+   "lang": "en",
+   "prompt": "Leave a general comment on PR #89 in finch/ledger (not on the diff) asking @maya if she's ok waiting until after Friday's release.",
+   "id": "H142",
+   "second_label": "add_issue_comment",
+   "labeller": "codex"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "actions_get",
+   "lang": "en",
+   "prompt": "need the record for workflow run 91827364 on stripe/stripe-cli — conclusion, timestamps, head sha",
+   "id": "H143",
+   "second_label": "actions_get",
+   "labeller": "gemini"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "unhide_issue_comment",
+   "lang": "en",
+   "prompt": "facebook/react PR 88, conversation comment 55109 was collapsed, show it again. timeline comment",
+   "id": "H144",
+   "second_label": "unhide_issue_comment",
+   "labeller": "gemini"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "get_file_blame",
+   "lang": "en",
+   "prompt": "Who last touched lines 45 to 70 of pkg/ratelimit/limiter.go in acme/edge-proxy?",
+   "id": "H145",
+   "second_label": "get_file_blame",
+   "labeller": "codex"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "get_file_contents",
+   "lang": "en",
+   "prompt": "open apps/web/package.json on the canary branch of calcom/cal.com",
+   "id": "H146",
+   "second_label": "get_file_contents",
+   "labeller": "gemini"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "hide_pull_request_review_comment",
+   "lang": "en",
+   "prompt": "Mark the outdated line comment 10293847 on PR #510's diff in prism/frontend as hidden.",
+   "id": "H147",
+   "second_label": "hide_pull_request_review_comment",
+   "labeller": "codex"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "merge_pull_request",
+   "lang": "en",
+   "prompt": "Rebase-merge PR #73 in quartz/cli-utils, everything checks out.",
+   "id": "H148",
+   "second_label": "merge_pull_request",
+   "labeller": "codex"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "hide_issue_comment",
+   "lang": "en",
+   "prompt": "That stale bot reply (comment 99182736) in the main conversation thread of PR #64 in summit/docs is cluttering things up—mark it hidden as outdated.",
+   "id": "H149",
+   "second_label": "hide_issue_comment",
+   "labeller": "codex"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "add_pull_request_review_comment",
+   "lang": "en",
+   "prompt": "PR 55 vercel/ai, my review isn't submitted yet — drop a comment on the diff hunk in web/app/page.tsx where the new useEffect sits: this will loop",
+   "id": "H150",
+   "second_label": "add_pull_request_review_comment",
+   "labeller": "gemini"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "issue_write",
+   "lang": "ja",
+   "prompt": "prisma/prisma に issue 立てて。タイトル「shadow db が空だと migrate dev が落ちる」、本文は再現手順3つ",
+   "id": "H151",
+   "second_label": "issue_write",
+   "labeller": "gemini"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "add_pull_request_review_comment",
+   "lang": "en",
+   "prompt": "Put an inline remark into my open pending review on PR #47 in cobalt/cache-layer on cmd/server.go line 42 asking why the mutex was dropped.",
+   "id": "H152",
+   "second_label": "add_pull_request_review_comment",
+   "labeller": "codex"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "hide_issue_comment",
+   "lang": "en",
+   "prompt": "collapse conversation comment 55109 on facebook/react PR 88. the timeline \"ping\", not anything attached to a diff line",
+   "id": "H153",
+   "second_label": "hide_issue_comment",
+   "labeller": "gemini"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "actions_list",
+   "lang": "en",
+   "prompt": "recent runs of the ci workflow on vercel/next.js",
+   "id": "H154",
+   "second_label": "actions_list",
+   "labeller": "gemini"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "get_file_contents",
+   "lang": "en",
+   "prompt": "What files are inside the migrations/ folder in harbor/postgres-schema?",
+   "id": "H155",
+   "second_label": "get_file_contents",
+   "labeller": "codex"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "get_commit",
+   "lang": "ja",
+   "prompt": "shin/analytics-ui のコミット f0c2a718、誰がいつ積んで何行くらい変わってるか確認して。",
+   "id": "H156",
+   "second_label": "get_commit",
+   "labeller": "codex"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "get_file_blame",
+   "lang": "en",
+   "prompt": "Check line-by-line authorship on config/pricing.yaml in aurora/subscriptions so I know which commit changed the enterprise tier.",
+   "id": "H157",
+   "second_label": "get_file_blame",
+   "labeller": "codex"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "get_file_contents",
+   "lang": "ja",
+   "prompt": "acme/control-plane、ブランチ feat/billing の config/prod.yaml の内容",
+   "id": "H158",
+   "second_label": "get_file_contents",
+   "labeller": "gemini"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "list_commits",
+   "lang": "en",
+   "prompt": "commits on redis/redis branch release/2.8 since 2026-11-01",
+   "id": "H159",
+   "second_label": "list_commits",
+   "labeller": "gemini"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "update_issue_comment",
+   "lang": "en",
+   "prompt": "edit comment 781230 on prisma/prisma issue 90, swap the workaround paragraph for \"fixed in 6.2.1\"",
+   "id": "H160",
+   "second_label": "update_issue_comment",
+   "labeller": "gemini"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "add_pull_request_review_comment",
+   "lang": "ja",
+   "prompt": "hashicorp/vault PR 1204、右側 auth.go の 55行。未提出のレビューに「token がログに出てる」",
+   "id": "H161",
+   "second_label": "add_pull_request_review_comment",
+   "labeller": "gemini"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "get_job_logs",
+   "lang": "ja",
+   "prompt": "daichi/api-server のジョブ 77482910 のコンソール出力取って来て。どのテストで落ちてるか見たい。",
+   "id": "H162",
+   "second_label": "get_job_logs",
+   "labeller": "codex"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "actions_get",
+   "lang": "ja",
+   "prompt": "アーティファクト 30911、名前とバイト数と期限。ファイルの中身は要らない",
+   "id": "H163",
+   "second_label": "actions_get",
+   "labeller": "gemini"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "actions_run_trigger",
+   "lang": "en",
+   "prompt": "cancel run 120045 on myorg/ios-build, signing step has been stuck for an hour",
+   "id": "H164",
+   "second_label": "actions_run_trigger",
+   "labeller": "gemini"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "get_file_contents",
+   "lang": "ja",
+   "prompt": "denoland/deno の main の README、本文そのまま",
+   "id": "H165",
+   "second_label": "get_file_contents",
+   "labeller": "gemini"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "get_file_contents",
+   "lang": "en",
+   "prompt": "read .github/CODEOWNERS on main, kubernetes/kubernetes",
+   "id": "H166",
+   "second_label": "get_file_contents",
+   "labeller": "gemini"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "actions_run_trigger",
+   "lang": "en",
+   "prompt": "Re-run just the failed jobs for run 71829301 in bluefin/api-gateway.",
+   "id": "H167",
+   "second_label": "actions_run_trigger",
+   "labeller": "codex"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "list_commits",
+   "lang": "en",
+   "prompt": "Pull the commit history of the feat/oauth-pkce branch in lark/identity-service.",
+   "id": "H168",
+   "second_label": "list_commits",
+   "labeller": "codex"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "actions_run_trigger",
+   "lang": "ja",
+   "prompt": "legal/audit-trail、run 90211 のログを消して。実行のキャンセルはしない",
+   "id": "H169",
+   "second_label": "actions_run_trigger",
+   "labeller": "gemini"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "actions_list",
+   "lang": "ja",
+   "prompt": "fastify/fastify、workflow の名前だけ全部",
+   "id": "H170",
+   "second_label": "actions_list",
+   "labeller": "gemini"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "list_commits",
+   "lang": "en",
+   "prompt": "history of feat/otel-spans on grafana/tempo. the list, not the patch of a single sha",
+   "id": "H171",
+   "second_label": "list_commits",
+   "labeller": "gemini"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "unhide_issue_comment",
+   "lang": "en",
+   "prompt": "bring back comment 19028471 on microsoft/TypeScript issue 6402, hiding it buried the only repro",
+   "id": "H172",
+   "second_label": "unhide_issue_comment",
+   "labeller": "gemini"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "hide_issue_comment",
+   "lang": "ja",
+   "prompt": "prettier/prettier の PR 410、タイムラインの「LGTM」コメント 22910 を隠して。diff の指摘ではない",
+   "id": "H173",
+   "second_label": "hide_issue_comment",
+   "labeller": "gemini"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "hide_issue_comment",
+   "lang": "ja",
+   "prompt": "kaito/web-shop のPR #128 の会話スレッドにある古い通知コメント 44019283、もう役目終わったから outdated 扱いで隠しておいて。",
+   "id": "H174",
+   "second_label": "hide_issue_comment",
+   "labeller": "codex"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "get_file_contents",
+   "lang": "en",
+   "prompt": "Show me the source code of src/middleware/cors.py in falcon/gateway.",
+   "id": "H175",
+   "second_label": "get_file_contents",
+   "labeller": "codex"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "actions_run_trigger",
+   "lang": "en",
+   "prompt": "Kick off the nightly-e2e workflow on the staging branch in acme/storefront.",
+   "id": "H176",
+   "second_label": "actions_run_trigger",
+   "labeller": "codex"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "merge_pull_request",
+   "lang": "en",
+   "prompt": "Go ahead and land PR #119 into main in willow/notifications using a standard merge commit.",
+   "id": "H177",
+   "second_label": "merge_pull_request",
+   "labeller": "codex"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "actions_get",
+   "lang": "ja",
+   "prompt": "acme-corp/payments の run 7733102、状態と開始時刻だけ",
+   "id": "H178",
+   "second_label": "actions_get",
+   "labeller": "gemini"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "issue_write",
+   "lang": "en",
+   "prompt": "file an issue on elastic/elasticsearch, title \"ILM explain 500s when the policy is gone\", body is the stack from my last message",
+   "id": "H179",
+   "second_label": "issue_write",
+   "labeller": "gemini"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "actions_get",
+   "lang": "en",
+   "prompt": "artifact 552901 on grafana/grafana, what name and size and when does it expire?",
+   "id": "H180",
+   "second_label": "actions_get",
+   "labeller": "gemini"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "get_job_logs",
+   "lang": "en",
+   "prompt": "Grab the console output for job 482910374 in acme/checkout-api so I can see which test assertion failed.",
+   "id": "H181",
+   "second_label": "get_job_logs",
+   "labeller": "codex"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "get_commit",
+   "lang": "ja",
+   "prompt": "redis/redis の dadc0de、いつ誰が、親コミットはどれ",
+   "id": "H182",
+   "second_label": "get_commit",
+   "labeller": "gemini"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "actions_get",
+   "lang": "ja",
+   "prompt": "sakura-dev/payments のワークフロー実行 849201122 の詳細を確認して。どのブランチで動いて、今どういうステータス？",
+   "id": "H183",
+   "second_label": "actions_get",
+   "labeller": "codex"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "hide_issue_comment",
+   "lang": "ja",
+   "prompt": "fumiko/oss-board の Issue #301 に付いたスパムっぽいコメント 66123984 を折りたたんで非表示にして。",
+   "id": "H184",
+   "second_label": "hide_issue_comment",
+   "labeller": "codex"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "unhide_issue_comment",
+   "lang": "ja",
+   "prompt": "prettier/prettier PR 410 のタイムラインコメント 22910、非表示を解除",
+   "id": "H185",
+   "second_label": "unhide_issue_comment",
+   "labeller": "gemini"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "list_commits",
+   "lang": "ja",
+   "prompt": "astral-sh/ruff の main、直近100件の一覧。個別コミットの差分はいらない",
+   "id": "H186",
+   "second_label": "list_commits",
+   "labeller": "gemini"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "actions_run_trigger",
+   "lang": "en",
+   "prompt": "Cancel run 551829304 in nova/ml-pipeline asap, it's building a bad commit.",
+   "id": "H187",
+   "second_label": "actions_run_trigger",
+   "labeller": "codex"
+  },
+  {
+   "author": "grok",
+   "expected_tool": "get_file_blame",
+   "lang": "ja",
+   "prompt": "myorg/platform、production ブランチの deploy/helm/values.yaml。行ごとに最後に触ったコミットが知りたい",
+   "id": "H188",
+   "second_label": "get_file_blame",
+   "labeller": "gemini"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "actions_get",
+   "lang": "ja",
+   "prompt": "yuki-lab/data-sync にあるアーティファクト ID 551029 の容量と有効期限を調べたい。",
+   "id": "H189",
+   "second_label": "actions_get",
+   "labeller": "codex"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "issue_write",
+   "lang": "en",
+   "prompt": "Edit the title and description of issue #234 in coral/mobile so it mentions Android 15 as well, not just iOS.",
+   "id": "H190",
+   "second_label": "issue_write",
+   "labeller": "codex"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "actions_list",
+   "lang": "en",
+   "prompt": "Show me the recent runs for the deploy.yml pipeline in orbital/infra.",
+   "id": "H191",
+   "second_label": "actions_list",
+   "labeller": "codex"
+  },
+  {
+   "author": "gemini",
+   "expected_tool": "add_pull_request_review_comment",
+   "lang": "en",
+   "prompt": "Add a note to my pending review on PR #305 in acme/auth-proxy at line 84 of src/jwt.ts pointing out that clock skew isn't handled.",
+   "id": "H192",
+   "second_label": "add_pull_request_review_comment",
+   "labeller": "codex"
+  }
+ ],
+ "dropped": []
+}

@@ -5,6 +5,8 @@
 > 公開ブラウザ観測所・ライブ実験台（登録不要・完全ローカル実行）：  
 > **https://troroorosi.github.io/tool-pick-observatory/**
 
+**In English:** When tools are loaded on demand, a tool the search does not return can never be picked. This repo measures that on the 158 tools of the official GitHub MCP server and gives you a dependency-free check for your own server: `python -I toolpick.py compare --before old.json --after new.json --tasks requests.tsv` prints the search rank of the right tool for each request before and after a description change, and exits with code 2 if any request got lost. On 192 requests whose authors never saw our rewrites, polishing four English descriptions barely changed BM25 top-5 recall for English requests (18/24 to 19/24). Adding one Japanese sentence raised it for Japanese requests from 6/24 to 20/24. The full rewrite also pushed 6 requests out of the top 5.
+
 ## なぜ作ったか（核心の問い）
 
 MCP サーバーを多数つなぐとツール定義だけで数万トークンを消費するため、遅延ロード（Tool Search / Progressive Disclosure）が急速に普及しています。しかし、MCP サーバー作者や AI 開発者にとって死活問題が残っています。
@@ -30,6 +32,8 @@ MCP サーバーを多数つなぐとツール定義だけで数万トークン�
 | rewritten | `qwen2.5:latest` | `bm25_top5_158` | 英語(12) / 日本語(12) | **12/12 (100.0%)** / 5/12 (41.7%) | 0 / 0 | 0 / 7 | 0 / 5 | 424 / 548 | 1,565 / 1,634 |
 | rewritten | `qwen2.5:latest` | `embed_top5_158` | 日英(24) | **24/24 (100.0%)** | 0 | 0 | 0 | 437 | 1,425 |
 
+`rewritten` の 3 行は、採点に使う依頼文を見て書いた説明文の結果です。効果の大きさとしては読まないでください（下の 4）。
+
 ### 実測から見えた 4 つの構造的事実
 
 1. **ツール肥大（15 → 60 ツール全載せ）による急落とツール名捏造**  
@@ -37,9 +41,28 @@ MCP サーバーを多数つなぐとツール定義だけで数万トークン�
 2. **語彙型（BM25）遅延ロードはトークンを約 87% 削るが、検索未発見が噴出する**  
    英語でも PR の通常会話欄にコメントする `add_issue_comment`（`T01_en`）が Top-5 から脱落。日本語プロンプトでは英語定義に対し **11/12（91.7%）が検索未発見** となりました。
 3. **検索未発見時の「黙った誤選択（Silent Wrong Call on Miss）」にモデル間で 3 倍の差**  
-   正解ツールが Top-5 に無いとき、`gemma4:e4b-it-qat` は 10/12 件で正直に `none` を返しましたが、`qwen2.5:latest` は **6/12 件（50%）で無関係なツールを黙って誤選択** しました（例：シークレット漏洩の一覧取得 `T06_ja` で書き込み系の `update_secret_scanning_alert` を選択）。
-4. **説明文リライトの効果と回帰（副作用）**  
-   未発見・誤選択が出た 4 ツール（`add_issue_comment`, `hide_issue_comment`, `get_job_logs`, `get_file_blame`）の説明文に用途・境界・日本語要約を足すと、BM25 英語は **12/12（100%）**、BM25 日本語は対象 4 件すべて回復、さらに `qwen2.5` + `embed_top5_158` でも曖昧だった `add_issue_comment` 2 件が直り **24/24（100%）** に到達しました。一方、`qwen2.5` の `full_15` では `T01_ja` が直った代わりに `T03_en` で 1 件の揺れが生じており、説明文変更時の回帰検査の必要性も実測で示されました。
+   正解ツールが Top-5 に無いとき、`gemma4:e4b-it-qat` は 10/12 件で正直に `none` を返しましたが、`qwen2.5:latest` は **6/12 件（50%）で無関係なツールを黙って誤選択** しました（例：シークレット漏洩の一覧取得 `T06_ja` で書き込み系の `update_secret_scanning_alert` を選択）。ただし、この 6 件のうち 3 件は、依頼文と共通する語が無い 0 点のツールを選んだものです。実測時の BM25 は候補 5 件に満たない分を 0 点のツールで埋めていました。0 点を返さない検索では起きない分が含まれます（いまの CLI は 0 点のツールを返しません）。
+4. **説明文を直した効果は、初めて見る依頼文では小さかった（訂正あり）**
+   公開当初、4 ツールの説明文を直すと BM25 英語が 12/12 になったと書きました。この数字は効果の証拠になりません。リライト文は採点に使う 24 問を見て書かれ、同じ言い回しを含んでいたからです。リライト文を知らない書き手の依頼文 192 件で測り直した結果が次の節です。
+
+## 初めて見る依頼文での測り直し（BM25、5 位以内に入った件数）
+
+| 依頼 | 言語 | 公式の説明文 | 英語だけ書き直し | 英語＋日本語 1 文 |
+|---|---|---:|---:|---:|
+| 説明文を変えた 4 ツールへの依頼 | 英語 | 18/24 | 19/24 | 18/24 |
+| 説明文を変えた 4 ツールへの依頼 | 日本語 | 6/24 | 8/24 | **20/24** |
+| 変えていない近くの 12 ツールへの依頼 | 英語 | 55/72 | 53/72 | 53/72 |
+| 変えていない近くの 12 ツールへの依頼 | 日本語 | 13/72 | 13/72 | 12/72 |
+
+- **効いたのは日本語の 1 文です。** 英語の説明文を丁寧に書き直しても、初見の英語の依頼ではほぼ変わりませんでした。
+- **直した事で見つからなくなった依頼が 6 件あります。** 3 件は隣のツール、3 件は直したツール自身への依頼です。たとえば `get_file_blame` は「who last changed lines 40 through 90 of …」で 1 位から 11 位に落ちました。公式の文に別の意味で入っていた `through` が偶然一致していて、書き直しでその語が消えたためです。
+- 依頼文は Gemini と Grok が、16 ツールの公式の説明文だけを読んで書きました。正解は別の AI（Codex と Gemini）にも付けさせ、192 件すべて一致しました。照合役は答えのファイルがある場所で動いたため、一致率は独立した測定ではなく点検として読んでください。最後に Claude が全件を読み、誤りは見つかりませんでした。
+- この表は検索の順位だけです。モデルの選択と埋め込み検索では、まだ測っていません。
+
+```bash
+python -I toolpick.py compare --tasks data/tasks_heldout.json --rewrites data/rewrites.json
+python -I toolpick.py compare --tasks data/tasks_heldout.json --rewrites data/rewrites_en.json
+```
 
 ## 1 コマンドでの再現・自作 MCP の回帰検査（依存ゼロ・Python 標準ライブラリのみ）
 
@@ -53,6 +76,10 @@ python -m unittest discover -s . -p "test_*.py" -v
 # スキーマ肥大と説明文衝突ペアの検査（自作 tools/list JSON を渡すことも可能）
 python -I toolpick.py inspect
 python -I toolpick.py inspect path/to/your_tools_list.json
+
+# 自分のツールの説明文を変える前と後を比べる。見つからなくなった依頼があれば終了コード 2
+# requests.tsv は 1 行に「ツール名<TAB>依頼文」
+python -I toolpick.py compare --before old.json --after new.json --tasks requests.tsv
 
 # Tool Search の検索未発見率をミリ秒で回帰検査（CI用しきい値つき）
 python -I toolpick.py search-audit --mode bm25 --top-k 5 --fail-under 0.8

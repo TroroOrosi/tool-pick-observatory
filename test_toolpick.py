@@ -1,5 +1,10 @@
+import argparse
+import contextlib
+import io
 import json
+import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 import toolpick
 
@@ -57,6 +62,73 @@ class TestToolPick(unittest.TestCase):
         cols = toolpick.find_collisions(tools, top_n=5)
         self.assertGreater(len(cols), 0)
         self.assertGreaterEqual(cols[0]["jaccard"], 0.35)
+
+
+class TestSearchRegression(unittest.TestCase):
+    BEFORE = [
+        {"name": "close_ticket", "description": "Close a support ticket"},
+        {"name": "archive_ticket", "description": "Archive an old support ticket"},
+        {"name": "send_mail", "description": "Send an email message"},
+    ]
+
+    def compare(self, after, tasks, top_k=1):
+        return toolpick.compare_search(self.BEFORE, after, tasks, toolpick.BM25Index, top_k)
+
+    def test_unmatched_tools_are_not_returned(self):
+        idx = toolpick.BM25Index(self.BEFORE)
+        self.assertEqual(idx.search("天気を教えて", top_k=5), [])
+        self.assertEqual([t["name"] for t, _ in idx.search("email", top_k=5)], ["send_mail"])
+
+    def test_compare_reports_a_neighbour_that_was_lost(self):
+        after = toolpick.apply_rewrites(self.BEFORE, {"archive_ticket": "Close ticket: close, close, close, close, close"})
+        tasks = [{"id": "a", "lang": "en", "prompt": "please close it", "expected_tool": "close_ticket"}]
+        self.assertEqual(self.compare(self.BEFORE, tasks)[0]["state"], "kept")
+        self.assertEqual(self.compare(after, tasks)[0]["state"], "lost")
+
+    def test_compare_reports_gained_and_missing(self):
+        after = toolpick.apply_rewrites(self.BEFORE, {"send_mail": "Send an email or letter"})
+        tasks = [
+            {"id": "a", "lang": "en", "prompt": "write a letter", "expected_tool": "send_mail"},
+            {"id": "b", "lang": "en", "prompt": "phone them", "expected_tool": "send_mail"},
+        ]
+        self.assertEqual([r["state"] for r in self.compare(after, tasks)], ["gained", "missing"])
+
+    def test_copied_terms_flags_a_description_written_from_the_request(self):
+        tasks = [{"id": "a", "lang": "en", "prompt": "post quarterly newsletter", "expected_tool": "send_mail"}]
+        copied = toolpick.apply_rewrites(self.BEFORE, {"send_mail": "Post quarterly newsletter"})
+        self.assertEqual(toolpick.copied_terms(self.BEFORE, copied, tasks)[0]["share_of_request"], 1.0)
+        self.assertEqual(toolpick.copied_terms(self.BEFORE, self.BEFORE, tasks), [])
+
+    def test_bench_runs_on_requests_without_optional_fields(self):
+        seen = []
+
+        def fake_pick(model, prompt, cands, base_url=""):
+            seen.append(len(cands))
+            name = cands[0]["name"] if cands else "none"
+            return {"raw_response": json.dumps({"tool": name}), "prompt_tokens": 1, "eval_tokens": 1,
+                    "latency_ms": 1, "num_ctx": 4096}
+
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(toolpick, "call_ollama_pick", fake_pick), \
+                contextlib.redirect_stdout(io.StringIO()):
+            d = Path(d)
+            (d / "tools.json").write_text(json.dumps(self.BEFORE), encoding="utf-8")
+            (d / "req.tsv").write_text("send_mail\temail them\nsend_mail\t天気\n", encoding="utf-8")
+            toolpick.cmd_bench(argparse.Namespace(
+                tools=str(d / "tools.json"), tasks=str(d / "req.tsv"), models="m", modes="bm25_top5_158,full_15",
+                embed_model="", rewrites="", out_trials=str(d / "t.jsonl"), out_results=str(d / "r.json")))
+            rows = [json.loads(x) for x in (d / "t.jsonl").read_text(encoding="utf-8").splitlines()]
+        self.assertEqual(seen, [1, 0, 3, 3])
+        self.assertEqual([r["outcome"] for r in rows[:2]], ["correct", "missed_by_search"])
+
+    def test_load_tasks_from_plain_lines(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "requests.tsv"
+            p.write_text("# comment\nsend_mail\tメールを送って\nclose_ticket\tclose it\n", encoding="utf-8")
+            tasks = toolpick.load_tasks(p)
+            self.assertEqual([(t["expected_tool"], t["lang"]) for t in tasks], [("send_mail", "ja"), ("close_ticket", "en")])
+            p.write_text("send_mail no tab here\n", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                toolpick.load_tasks(p)
 
 
 if __name__ == "__main__":

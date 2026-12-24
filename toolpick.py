@@ -10,6 +10,7 @@ Measure and regression-test how AI models pick MCP tools under:
 Commands:
   python -I toolpick.py inspect [tools.json]
   python -I toolpick.py search-audit [--tools ...] [--tasks ...] [--mode bm25|embed] [--top-k 5] [--fail-under 0.0]
+  python -I toolpick.py compare --before old.json --after new.json --tasks requests.tsv [--mode bm25|embed]
   python -I toolpick.py bench [--tools ...] [--tasks ...] [--models gemma4:e4b-it-qat,qwen2.5:latest] [--rewrites ...]
   python -I toolpick.py build
 """
@@ -20,6 +21,7 @@ import math
 import re
 import sys
 import time
+import urllib.error
 import urllib.request
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
@@ -31,6 +33,8 @@ DEFAULT_TASKS = ROOT / "data" / "tasks.json"
 DEFAULT_TRIALS = ROOT / "data" / "trials.jsonl"
 DEFAULT_RESULTS = ROOT / "data" / "results.json"
 DEFAULT_REWRITES = ROOT / "data" / "rewrites.json"
+DEFAULT_REWRITES_EN = ROOT / "data" / "rewrites_en.json"
+DEFAULT_HELDOUT = ROOT / "data" / "tasks_heldout.json"
 DEFAULT_HTML = ROOT / "docs" / "index.html"
 OLLAMA_URL = "http://127.0.0.1:11434"
 
@@ -105,6 +109,41 @@ def load_tools(path: Path) -> tuple[dict, list[dict]]:
     raise ValueError(f"Unsupported tool JSON format in {path}")
 
 
+def load_tasks(path: Path) -> list[dict]:
+    """Read requests with their expected tool.
+
+    JSON: a list, or {"tasks": [...]}, of {"prompt", "expected_tool"} (id and lang are optional).
+    Any other extension: one request per line, `expected_tool<TAB>request`; # starts a comment.
+    """
+    text = path.read_text(encoding="utf-8-sig")
+    if path.suffix.lower() == ".json":
+        raw = json.loads(text)
+        rows = raw["tasks"] if isinstance(raw, dict) else raw
+    else:
+        rows = []
+        for no, line in enumerate(text.splitlines(), 1):
+            if not line.strip() or line.startswith("#"):
+                continue
+            tool, sep, prompt = line.partition("\t")
+            if not sep or not prompt.strip():
+                raise ValueError(f"{path}:{no}: expected `tool_name<TAB>request`")
+            rows.append({"expected_tool": tool.strip(), "prompt": prompt.strip()})
+    out = []
+    for i, row in enumerate(rows, 1):
+        t = dict(row)
+        t.setdefault("id", f"#{i}")
+        t.setdefault("lang", "ja" if re.search(r"[\u3040-\u30ff\u4e00-\u9fff]", t["prompt"]) else "en")
+        out.append(t)
+    return out
+
+
+def check_expected(tasks: list[dict], tools: list[dict], label: str) -> None:
+    names = {t["name"] for t in tools}
+    unknown = sorted({t["expected_tool"] for t in tasks} - names)
+    if unknown:
+        raise SystemExit(f"Expected tools not found in {label}: {', '.join(unknown)}")
+
+
 class BM25Index:
     """Deterministic Okapi BM25 retriever over MCP tool definitions."""
 
@@ -136,6 +175,9 @@ class BM25Index:
                 idf = self.idf.get(term, 0.0)
                 s += idf * (f * (self.k1 + 1.0)) / (f + self.k1 * (1.0 - self.b + self.b * dl / self.avgdl))
             scores.append((s, idx))
+        # A tool sharing no term with the query was not found. Padding the list with score-0 tools
+        # would hand the model an alphabetical list of unrelated tools.
+        scores = [x for x in scores if x[0] > 0]
         scores.sort(key=lambda x: (-x[0], self.tools[x[1]]["name"]))
         return [(self.tools[i], round(sc, 4)) for sc, i in scores[:top_k]]
 
@@ -342,7 +384,8 @@ def cmd_inspect(args):
 
 def cmd_search_audit(args):
     _, tools = load_tools(Path(args.tools))
-    tasks = json.loads(Path(args.tasks).read_text(encoding="utf-8"))["tasks"]
+    tasks = load_tasks(Path(args.tasks))
+    check_expected(tasks, tools, args.tools)
     if args.rewrites and Path(args.rewrites).exists():
         rw = json.loads(Path(args.rewrites).read_text(encoding="utf-8")).get("rewrites", {})
         tools = apply_rewrites(tools, rw)
@@ -372,6 +415,108 @@ def cmd_search_audit(args):
         for tid, exp, top3 in misses:
             print(f"  {tid}: expected={exp} | top3={top3}")
     if rec_all < args.fail_under:
+        sys.exit(2)
+
+
+def rank_of(results: list[tuple[dict, float]], name: str) -> int:
+    """1-based rank, or 0 when the search did not return the tool at all."""
+    for i, (t, _) in enumerate(results, 1):
+        if t["name"] == name:
+            return i
+    return 0
+
+
+def copied_terms(before: list[dict], after: list[dict], tasks: list[dict]) -> list[dict]:
+    """Terms a rewrite added that also occur in the request it is scored on.
+
+    A high share means the description was written from the test requests, so the
+    improvement says nothing about requests nobody has seen yet.
+    """
+    old = {t["name"]: set(tokenize(tool_index_text(t))) for t in before}
+    new = {t["name"]: set(tokenize(tool_index_text(t))) for t in after}
+    out = []
+    for task in tasks:
+        n = task["expected_tool"]
+        added = new.get(n, set()) - old.get(n, set())
+        q = set(tokenize(task["prompt"]))
+        if added and q:
+            shared = added & q
+            out.append({"id": task["id"], "tool": n, "shared": sorted(shared), "share_of_request": len(shared) / len(q)})
+    return out
+
+
+def compare_search(before: list[dict], after: list[dict], tasks: list[dict], make_index, top_k: int) -> list[dict]:
+    """Rank of the expected tool before and after a change, for every request."""
+    a, b = make_index(before), make_index(after)
+    rows = []
+    for task in tasks:
+        n = task["expected_tool"]
+        ra = rank_of(a.search(task["prompt"], top_k=len(before)), n)
+        rb = rank_of(b.search(task["prompt"], top_k=len(after)), n)
+        ina, inb = 0 < ra <= top_k, 0 < rb <= top_k
+        state = "kept" if ina and inb else "lost" if ina else "gained" if inb else "missing"
+        rows.append({"id": task["id"], "lang": task["lang"], "tool": n, "prompt": task["prompt"],
+                     "before": ra, "after": rb, "state": state})
+    return rows
+
+
+def heldout_report(tools: list[dict], top_k: int = 5) -> dict:
+    """BM25 before/after on requests whose authors never saw the rewrites (no model needed)."""
+    doc = json.loads(DEFAULT_HELDOUT.read_text(encoding="utf-8"))
+    tasks = load_tasks(DEFAULT_HELDOUT)
+    rewritten = set(doc["rewritten_tools"])
+    variants = {name: apply_rewrites(tools, json.loads(p.read_text(encoding="utf-8"))["rewrites"])
+                for name, p in (("en", DEFAULT_REWRITES_EN), ("en_ja", DEFAULT_REWRITES))}
+    rows = {name: compare_search(tools, after, tasks, BM25Index, top_k) for name, after in variants.items()}
+    groups = []
+    for role in ("rewritten", "neighbour"):
+        for lang in ("en", "ja"):
+            pick = [i for i, t in enumerate(tasks) if t["lang"] == lang and (t["expected_tool"] in rewritten) == (role == "rewritten")]
+            g = {"role": role, "lang": lang, "n": len(pick),
+                 "official": sum(rows["en"][i]["state"] in ("kept", "lost") for i in pick)}
+            for name, rs in rows.items():
+                g[name] = sum(rs[i]["state"] in ("kept", "gained") for i in pick)
+                g[name + "_lost"] = sum(rs[i]["state"] == "lost" for i in pick)
+            groups.append(g)
+    return {"groups": groups, "dropped": len(doc["dropped"]), "top_k": top_k,
+            "lost": [r for r in rows["en_ja"] if r["state"] == "lost"]}
+
+
+def cmd_compare(args):
+    _, before = load_tools(Path(args.before))
+    if args.rewrites:
+        doc = json.loads(Path(args.rewrites).read_text(encoding="utf-8"))
+        after = apply_rewrites(before, doc.get("rewrites", doc))
+    elif args.after:
+        _, after = load_tools(Path(args.after))
+    else:
+        raise SystemExit("Give the changed definitions with --after tools.json or --rewrites rewrites.json")
+    tasks = load_tasks(Path(args.tasks))
+    check_expected(tasks, before, "--before")
+    check_expected(tasks, after, "--after")
+    make = BM25Index if args.mode == "bm25" else (lambda ts: EmbedIndex(ts, model=args.embed_model))
+    rows = compare_search(before, after, tasks, make, args.top_k)
+    n = len(rows)
+    count = Counter(r["state"] for r in rows)
+    ok_a, ok_b = count["kept"] + count["lost"], count["kept"] + count["gained"]
+    print(f"Found in top {args.top_k} ({args.mode}): {ok_a}/{n} -> {ok_b}/{n}")
+    show = lambda r: str(r) if r else "none"
+    for state, title in (("lost", "LOST (found before, not after)"), ("gained", "Gained"), ("missing", "Still not found")):
+        part = [r for r in rows if r["state"] == state]
+        if part:
+            print(f"\n{title}: {len(part)}")
+            limit = 15 if state == "missing" else len(part)
+            for r in part[:limit]:
+                print(f"  {r['id']}  {r['tool']}  rank {show(r['before'])} -> {show(r['after'])}  {r['prompt'][:70]}")
+            if len(part) > limit:
+                print(f"  ... and {len(part) - limit} more")
+    copied = [c for c in copied_terms(before, after, tasks) if c["share_of_request"] >= 0.3]
+    if copied:
+        print(f"\nWARNING: in {len(copied)} request(s), 30% or more of the terms were added to the description by this change.")
+        print("The description may have been written from these requests. Score it on requests written without seeing it.")
+        for c in copied[:8]:
+            print(f"  {c['id']}  {c['tool']}  {c['share_of_request']*100:.0f}%  {', '.join(c['shared'][:8])}")
+    if count["lost"] > args.max_lost:
         sys.exit(2)
 
 
@@ -414,7 +559,7 @@ def summarize_trials(trials: list[dict]) -> dict:
 
 def cmd_bench(args):
     meta, base_tools = load_tools(Path(args.tools))
-    tasks = json.loads(Path(args.tasks).read_text(encoding="utf-8"))["tasks"]
+    tasks = load_tasks(Path(args.tasks))
     models = [m.strip() for m in args.models.split(",") if m.strip()]
     modes = [m.strip() for m in args.modes.split(",") if m.strip()]
 
@@ -450,10 +595,10 @@ def cmd_bench(args):
                 for task in tasks:
                     is_deferred = mode in ("bm25_top5_158", "embed_top5_158")
                     if mode == "full_15":
-                        cands = build_pool(tools, task["expected_tool"], task["hard_distractors"], 15)
+                        cands = build_pool(tools, task["expected_tool"], task.get("hard_distractors", []), 15)
                         top_scores = []
                     elif mode == "full_60":
-                        cands = build_pool(tools, task["expected_tool"], task["hard_distractors"], 60)
+                        cands = build_pool(tools, task["expected_tool"], task.get("hard_distractors", []), 60)
                         top_scores = []
                     else:
                         pairs = retrieved_cache[(mode, task["id"])]
@@ -471,9 +616,9 @@ def cmd_bench(args):
                         "model": model,
                         "mode": mode,
                         "task_id": task["id"],
-                        "pair_id": task["pair_id"],
+                        "pair_id": task.get("pair_id", task["id"]),
                         "lang": task["lang"],
-                        "category": task["category"],
+                        "category": task.get("category", ""),
                         "prompt": task["prompt"],
                         "expected_tool": task["expected_tool"],
                         "candidate_count": len(cands),
@@ -525,6 +670,8 @@ def render_html(tools_doc: dict, tasks_doc: dict, results_doc: dict, trials: lis
             "input_schema_chars": t.get("input_schema_chars", 0),
             "full_snap_chars": t.get("full_snap_chars", 0),
             "params": list((t.get("parameters") or {}).keys()),
+            "enums": [str(x) for v in (t.get("parameters") or {}).values()
+                      if isinstance(v, dict) for x in v.get("enum") or []],
         }
         for t in tools_doc["tools"]
     ]
@@ -536,6 +683,7 @@ def render_html(tools_doc: dict, tasks_doc: dict, results_doc: dict, trials: lis
         "tasks": tasks_doc["tasks"],
         "trials": trials,
         "catalog": compact_catalog,
+        "heldout": heldout_report(tools_doc["tools"]),
     }
     blob = json.dumps(payload, ensure_ascii=False).replace("</", "<\\/")
 
@@ -601,6 +749,7 @@ def render_html(tools_doc: dict, tasks_doc: dict, results_doc: dict, trials: lis
   <div class="wrap">
     <h1>Tool Pick Observatory — そのツール、遅延ロードでAIに見つかるか？</h1>
     <p class="sub">公式 GitHub MCP Server（158ツール）実定義を使った、全載せ vs 遅延ロード（BM25 / 多言語埋め込み）× 日英タスクの公開実測＆説明文リライト実験台</p>
+    <p style="margin:12px 0 0;"><a href="#own"><strong>自分のツールの説明文を、変える前と後で比べる</strong></a></p>
     <div class="badges" id="headerBadges"></div>
   </div>
 </header>
@@ -649,7 +798,9 @@ def render_html(tools_doc: dict, tasks_doc: dict, results_doc: dict, trials: lis
       </thead>
       <tbody></tbody>
     </table>
+    <p class="note">「未発見時の黙誤選択」の読み方：この実測では、依頼文と共通する語が無い0点のツールも、BM25 の候補5件に詰めてモデルへ渡していました。qwen2.5 が公式の説明文・日本語で起こした6件のうち3件は、その0点のツールを選んだものです。0点を返さない検索なら起きない分が含まれます。いまの CLI とこのページの検索は、0点のツールを返しません。</p>
     <div id="rewriteDiffBox" style="margin-top:14px;"></div>
+    <div id="heldoutBox" class="card" style="margin-top:14px;"></div>
   </section>
 
   <section>
@@ -686,7 +837,7 @@ def render_html(tools_doc: dict, tasks_doc: dict, results_doc: dict, trials: lis
         </select>
       </label>
     </div>
-    <div id="trialList"></div>
+    <div id="trialList" tabindex="0" style="max-height:620px;overflow:auto;"></div>
   </section>
 
   <section>
@@ -711,15 +862,24 @@ def render_html(tools_doc: dict, tasks_doc: dict, results_doc: dict, trials: lis
     </div>
   </section>
 
-  <section>
-    <h2>5. 自分の MCP <code>tools/list</code> JSON をローカル診断（外部送信ゼロ）</h2>
-    <p class="note">MCP Inspector やサーバーから取得した <code>tools/list</code> の JSON（<code>{{"tools":[...]}}</code> またはツール配列）を貼ると、入力スキーマ肥大と説明文の衝突ペアをブラウザ内だけで即計算します。</p>
-    <textarea id="customJson" rows="4" style="width:100%;" placeholder='{{"tools": [{{"name": "my_tool", "description": "...", "inputSchema": {{}}}}]}}'></textarea>
-    <div class="controls" style="margin-top:8px;">
-      <button id="btnInspectCustom" type="button">ローカル診断する</button>
-      <button id="btnLoadSampleCustom" type="button" class="sec">公式158ツールで診断例を表示</button>
+  <section id="own">
+    <h2>5. 自分のツールで試す：説明文を変える前と後（外部送信なし）</h2>
+    <p class="note">MCP Inspector などで取った <code>tools/list</code> の JSON を貼り、依頼文と正解のツールを1行ずつ書くと、依頼ごとに BM25 検索の順位を出します。「変更後」も貼ると、見つからなくなった依頼を先頭に並べます。</p>
+    <div class="split">
+      <div>
+        <label class="note" for="ownBefore">① 変更前の tools/list JSON</label>
+        <textarea id="ownBefore" rows="7" class="mono" style="width:100%;margin:4px 0 8px;"></textarea>
+        <label class="note" for="ownAfter">② 変更後の JSON（説明文を変えたツールだけでもよい。空なら変更前だけを調べる）</label>
+        <textarea id="ownAfter" rows="4" class="mono" style="width:100%;margin:4px 0 8px;"></textarea>
+        <label class="note" for="ownTasks">③ 1行に1つ：<code>ツール名: 依頼文</code></label>
+        <textarea id="ownTasks" rows="5" class="mono" style="width:100%;margin:4px 0 8px;"></textarea>
+        <div class="controls">
+          <button id="ownRun" type="button">順位を比べる</button>
+          <button id="ownSample" type="button" class="sec">例を入れる</button>
+        </div>
+      </div>
+      <div id="ownOut" class="card" style="min-height:240px;"><span class="note">「例を入れる」を押すと、1つの説明文を良くしたつもりで隣のツールが見つからなくなる例が動きます。</span></div>
     </div>
-    <div id="customOut" class="note"></div>
   </section>
 
   <section>
@@ -728,10 +888,12 @@ def render_html(tools_doc: dict, tasks_doc: dict, results_doc: dict, trials: lis
 cd tool-pick-observatory
 python -I toolpick.py inspect
 python -I toolpick.py search-audit --mode bm25 --top-k 5
+python -I toolpick.py compare --tasks data/tasks_heldout.json --rewrites data/rewrites.json
+python -I toolpick.py compare --before old.json --after new.json --tasks requests.tsv
 python -I toolpick.py bench --models gemma4:e4b-it-qat,qwen2.5:latest
 python -I toolpick.py build</pre>
     <p class="note">
-      <strong>限界の明記：</strong> 本ページの初期実測はローカル軽量モデル（2ファミリー）と決定論的 BM25 / bge-m3 検索器による 24 タスク（日英12対）の予備実測です。商用フロンティアモデル（Claude / GPT / Gemini の組み込み Tool Search）そのものではありません。次の拡張で商用モデル・他サーバー（Playwright / Notion / 自作MCP）を追加し、定点観測として蓄積します。
+      <strong>限界の明記：</strong> 本ページの初期実測はローカル軽量モデル（2ファミリー）と決定論的 BM25 / bge-m3 検索器による 24 タスク（日英12対）の予備実測です。初見の依頼文192件は BM25 の順位だけを測っており、モデルの選択と埋め込み検索ではまだ測っていません。商用フロンティアモデル（Claude / GPT / Gemini の組み込み Tool Search）そのものではありません。次の拡張で商用モデル・他サーバー（Playwright / Notion / 自作MCP）を追加し、定点観測として蓄積します。
       <br>リポジトリ：<a href="https://github.com/TroroOrosi/tool-pick-observatory">TroroOrosi/tool-pick-observatory</a> ／ FORMEIA 事業トップ：<a href="https://troroorosi.github.io/">troroorosi.github.io</a>
     </p>
   </section>
@@ -753,8 +915,15 @@ function tokenize(text) {{
   return words;
 }}
 
+function indexText(t) {{
+  const props = (t.inputSchema && t.inputSchema.properties) || {{}};
+  const params = t.params || Object.keys(props);
+  const enums = t.enums || Object.values(props).flatMap(p => (p && p.enum) || []);
+  return [t.name, t.name.replace(/_/g, " "), t.title || "", t.description || "", ...params, ...enums].join(" ");
+}}
+
 function bm25Search(tools, query, topK = 5) {{
-  const docs = tools.map(t => tokenize(`${{t.name}} ${{t.name.replace(/_/g," ")}} ${{t.title||""}} ${{t.description||""}} ${{(t.params||[]).join(" ")}}`));
+  const docs = tools.map(t => tokenize(indexText(t)));
   const avgdl = docs.reduce((a, d) => a + d.length, 0) / Math.max(docs.length, 1);
   const df = new Map();
   const tfs = docs.map(d => {{
@@ -776,8 +945,9 @@ function bm25Search(tools, query, topK = 5) {{
     }}
     return {{ tool: t, score: s }};
   }});
-  scored.sort((a, b) => (b.score - a.score) || a.tool.name.localeCompare(b.tool.name));
-  return scored.slice(0, topK);
+  const found = scored.filter(x => x.score > 0);
+  found.sort((a, b) => (b.score - a.score) || (a.tool.name < b.tool.name ? -1 : 1));
+  return found.slice(0, topK);
 }}
 
 function esc(s) {{
@@ -809,7 +979,13 @@ function initHeader() {{
     ["遅延ロードの入力トークン削減 (vs 60ツール全載せ)", tokSave, "bm25_top5_158 vs full_60 平均実トークン"],
     ["60ツール全載せ 正選択率 (日英平均)", avg(full60, "accuracy_pct") + "%", "2モデル平均"],
     ["BM25遅延ロード 日本語タスク検索未発見率", avg(bm25Ja, "miss_pct") + "%", "英語定義に対し日本語依頼がTop-5から脱落"],
-    ["多言語埋め込み(bge-m3) 日本語タスク正選択率", avg(embJa, "accuracy_pct") + "%", "検索器の差だけで正選択がどれだけ戻るか"]
+    ["多言語埋め込み(bge-m3) 日本語タスク正選択率", avg(embJa, "accuracy_pct") + "%", "検索器の差だけで正選択がどれだけ戻るか"],
+    ...["ja", "en"].map(lang => {{
+      const g = DATA.heldout.groups.find(x => x.role === "rewritten" && x.lang === lang);
+      return lang === "ja"
+        ? ["説明文に日本語を1文足した4ツール：初見の日本語依頼が5位以内", `${{g.official}}/${{g.n}} → ${{g.en_ja}}/${{g.n}}`, "BM25。依頼文はリライト文を知らない書き手のもの"]
+        : ["同じ4ツールの英語だけを書き直した場合：初見の英語依頼が5位以内", `${{g.official}}/${{g.n}} → ${{g.en}}/${{g.n}}`, "BM25。書き直してもほとんど変わらない"];
+    }})
   ];
   document.getElementById("kpiGrid").innerHTML = kpis.map(([k,v,d]) =>
     `<div class="card"><div class="k">${{esc(k)}}</div><div class="v">${{esc(v)}}</div><div class="note">${{esc(d)}}</div></div>`
@@ -860,8 +1036,21 @@ function renderSummary() {{
       if (!a) return "";
       return `<li><code>${{esc(b.model)}}</code> (BM25 top-5 全24問): 正選択 <strong>${{b.correct}}/${{b.n}} (${{b.accuracy_pct}}%) → ${{a.correct}}/${{a.n}} (${{a.accuracy_pct}}%)</strong> / 検索未発見 ${{b.missed_by_search}} → ${{a.missed_by_search}}</li>`;
     }}).join("");
-    rwBox.innerHTML = `<div class="card"><div class="k">説明文リライト介入の前後比較（対象 ${{rwApplied.length}} ツール：<code>${{esc(rwApplied.join(", "))}}</code>）</div><ul style="margin:6px 0 0 18px;padding:0;">${{lines}}</ul></div>`;
+    rwBox.innerHTML = `<div class="card"><div class="k">説明文リライト介入の前後比較（対象 ${{rwApplied.length}} ツール：<code>${{esc(rwApplied.join(", "))}}</code>）</div><ul style="margin:6px 0 0 18px;padding:0;">${{lines}}</ul><p class="note" style="margin:8px 0 0;">この改善は割り引いて読んでください。リライト文は、採点に使ったこの24問を見て書かれ、同じ言い回しを含みます。リライト文を知らない書き手の依頼文で測り直した結果が、次の表です。</p></div>`;
   }}
+}}
+
+function renderHeldout() {{
+  const h = DATA.heldout;
+  const role = {{ rewritten: "説明文を変えた4ツールへの依頼", neighbour: "変えていない近くの12ツールへの依頼" }};
+  const lang = {{ en: "英語", ja: "日本語" }};
+  const cell = (g, k) => `<td>${{g[k]}}/${{g.n}}${{g[k + "_lost"] ? ` <span class="pill p-wrong_tool">新たに未発見 ${{g[k + "_lost"]}}</span>` : ""}}</td>`;
+  document.getElementById("heldoutBox").innerHTML = `
+    <div><strong>初めて見る依頼文での結果（BM25 検索で5位以内に入った件数）</strong></div>
+    <table style="margin-top:8px;"><thead><tr><th>依頼</th><th>言語</th><th>公式の説明文</th><th>英語だけ書き直し</th><th>英語＋日本語1文</th></tr></thead>
+    <tbody>${{h.groups.map(g => `<tr><td>${{role[g.role]}}</td><td>${{lang[g.lang]}}</td><td>${{g.official}}/${{g.n}}</td>${{cell(g, "en")}}${{cell(g, "en_ja")}}</tr>`).join("")}}</tbody></table>
+    ${{h.lost.length ? `<div class="note" style="margin-top:8px;">説明文を直した結果、見つからなくなった依頼：</div><ul style="margin:4px 0 0 18px;padding:0;">${{h.lost.map(r => `<li>${{esc(r.prompt)}} <span class="mono">${{esc(r.tool)}} ${{r.before}}位 → ${{r.after ? r.after + "位" : "一致なし"}}</span></li>`).join("")}}</ul>` : ""}}
+    <p class="note" style="margin:8px 0 0;">依頼文は Gemini と Grok が、公式の説明文だけを読んで書きました。正解は別のAIにも付けさせ、${{h.dropped ? `食い違った ${{h.dropped}} 件は外しました` : "食い違いは0件でした"}}。測ったのは検索の順位だけで、モデルの選択はまだです。</p>`;
 }}
 
 function renderTrials() {{
@@ -925,58 +1114,94 @@ function runSandbox() {{
   const top5 = fullRank.slice(0, 5);
   const status = pos > 0 && pos <= 5
     ? `<span class="pill p-correct">Top-5 発見 (現在 ${{pos}}位 / 158)</span>`
-    : `<span class="pill p-missed_by_search">Top-5 圏外＝未発見 (現在 ${{pos}}位 / 158)</span>`;
+    : `<span class="pill p-missed_by_search">Top-5 圏外＝未発見（${{pos ? `現在 ${{pos}}位 / 158` : "依頼文と共通する語が1つも無い"}}）</span>`;
   document.getElementById("sbResult").innerHTML = `
     <div style="margin-bottom:8px;">対象ツール <code>${{esc(targetName)}}</code>：${{status}}</div>
     <div class="k">BM25 検索 Top-5 候補：</div>
     <ol class="mono" style="margin:6px 0 0 18px;padding:0;">
-      ${{top5.map(x => `<li style="${{x.tool.name===targetName ? 'color:var(--ok);font-weight:700;' : ''}}">${{esc(x.tool.name)}} (score=${{x.score.toFixed(3)}})</li>`).join("")}}
+      ${{top5.map(x => `<li style="${{x.tool.name===targetName ? 'color:var(--ok);font-weight:700;' : ''}}">${{esc(x.tool.name)}} (score=${{x.score.toFixed(3)}})</li>`).join("") || "<li>該当なし</li>"}}
     </ol>
   `;
 }}
 
-function inspectCustom(toolsArr) {{
-  const totalChars = toolsArr.reduce((a, t) => a + JSON.stringify(t).length, 0);
-  const sets = toolsArr.map(t => new Set(tokenize(`${{t.name||""}} ${{t.title||""}} ${{t.description||""}}`)));
-  const cols = [];
-  for (let i = 0; i < toolsArr.length; i++) {{
-    for (let j = i + 1; j < toolsArr.length; j++) {{
-      const a = sets[i], b = sets[j];
-      if (!a.size || !b.size) continue;
-      let inter = 0;
-      for (const x of a) if (b.has(x)) inter++;
-      const sim = inter / (a.size + b.size - inter);
-      if (sim >= 0.35) cols.push({{ a: toolsArr[i].name, b: toolsArr[j].name, sim }});
-    }}
-  }}
-  cols.sort((x, y) => y.sim - x.sim);
-  document.getElementById("customOut").innerHTML = `
-    <div class="card" style="margin-top:8px;">
-      <div><strong>ツール数：</strong>${{toolsArr.length}} 件 ／ <strong>概算スキーマ総文字数：</strong>${{totalChars.toLocaleString()}} 文字（約 ${{Math.round(totalChars/4).toLocaleString()}} トークン）</div>
-      <div style="margin-top:6px;"><strong>説明文・名前の衝突リスク上位（Jaccard ≥ 0.35）：</strong>${{cols.length}} ペア</div>
-      <ul class="mono" style="margin:6px 0 0 18px;padding:0;">
-        ${{cols.slice(0, 8).map(c => `<li>${{c.sim.toFixed(3)}} : ${{esc(c.a)}} ↔ ${{esc(c.b)}}</li>`).join("") || "<li>検出なし</li>"}}
-      </ul>
-    </div>`;
+function parseTools(id, label) {{
+  const text = document.getElementById(id).value.trim();
+  if (!text) return null;
+  let raw;
+  try {{ raw = JSON.parse(text); }} catch (e) {{ throw new Error(`${{label}}が JSON として読めません（${{e.message}}）`); }}
+  const arr = Array.isArray(raw) ? raw : (raw.tools || (raw.result && raw.result.tools));
+  if (!Array.isArray(arr) || !arr.length || arr.some(t => !t || typeof t.name !== "string")) throw new Error(`${{label}}に tools の配列（name つき）がありません`);
+  return arr;
 }}
 
-document.getElementById("btnInspectCustom").addEventListener("click", () => {{
-  try {{
-    const raw = JSON.parse(document.getElementById("customJson").value);
-    const arr = Array.isArray(raw) ? raw : raw.tools;
-    if (!Array.isArray(arr)) throw new Error("tools 配列が見つかりません");
-    inspectCustom(arr);
-  }} catch (e) {{
-    document.getElementById("customOut").innerHTML = `<span style="color:var(--bad)">JSONエラー: ${{esc(e.message)}}</span>`;
+function overlaps(tools) {{
+  const sets = tools.map(t => new Set(tokenize(`${{t.name}} ${{t.title||""}} ${{t.description||""}}`)));
+  const out = [];
+  for (let i = 0; i < tools.length; i++) for (let j = i + 1; j < tools.length; j++) {{
+    const a = sets[i], b = sets[j];
+    if (!a.size || !b.size) continue;
+    let inter = 0;
+    for (const x of a) if (b.has(x)) inter++;
+    const sim = inter / (a.size + b.size - inter);
+    if (sim >= 0.35) out.push({{ a: tools[i].name, b: tools[j].name, sim }});
   }}
-}});
-document.getElementById("btnLoadSampleCustom").addEventListener("click", () => inspectCustom(DATA.catalog));
+  return out.sort((x, y) => y.sim - x.sim);
+}}
+
+function runOwn() {{
+  const out = document.getElementById("ownOut");
+  try {{
+    const before = parseTools("ownBefore", "変更前");
+    if (!before) throw new Error("変更前の JSON を貼ってください");
+    const patch = parseTools("ownAfter", "変更後");
+    const known = new Set(before.map(t => t.name));
+    const after = patch && before.map(t => patch.find(p => p.name === t.name) || t).concat(patch.filter(p => !known.has(p.name)));
+    const tasks = document.getElementById("ownTasks").value.split("\\n").map(l => l.trim()).filter(l => l && !l.startsWith("#")).map(l => {{
+      const m = l.match(/^([^\\s:：]+)\\s*[:：\\t]\\s*(.+)$/);
+      if (!m) throw new Error(`「ツール名: 依頼文」の形で読めない行：${{l}}`);
+      if (!known.has(m[1])) throw new Error(`変更前の JSON に無いツール名：${{m[1]}}`);
+      return {{ tool: m[1], prompt: m[2] }};
+    }});
+    const rank = (tools, t) => bm25Search(tools, t.prompt, tools.length).findIndex(x => x.tool.name === t.tool) + 1;
+    const hit = r => r > 0 && r <= 5;
+    const rows = tasks.map(t => {{
+      const a = rank(before, t), b = after ? rank(after, t) : a;
+      return {{ ...t, a, b, state: hit(a) && !hit(b) ? 0 : !hit(b) ? 1 : !hit(a) ? 2 : 3 }};
+    }}).sort((x, y) => x.state - y.state);
+    const names = [["p-wrong_tool", "見つからなくなった"], ["p-missed_by_search", "未発見"], ["p-correct", "見つかるようになった"], ["p-correct", "見つかる"]];
+    const show = r => r ? `${{r}}位` : "一致なし";
+    const lost = rows.filter(r => r.state === 0).length;
+    const cols = overlaps(after || before);
+    out.innerHTML = (rows.length ? `
+      <div><strong>5位以内：${{rows.filter(r => hit(r.a)).length}}/${{rows.length}}${{after ? ` → ${{rows.filter(r => hit(r.b)).length}}/${{rows.length}}` : ""}}</strong>${{lost ? ` <span class="pill p-wrong_tool">この変更で ${{lost}} 件が見つからなくなった</span>` : ""}}</div>
+      <ul style="list-style:none;margin:8px 0;padding:0;">${{rows.map(r => `<li style="padding:6px 0;border-bottom:1px solid var(--border);"><span class="pill ${{names[r.state][0]}}">${{names[r.state][1]}}</span> <span class="mono">${{esc(r.tool)}} ${{after ? `${{show(r.a)}} → ${{show(r.b)}}` : show(r.b)}}</span><br>${{esc(r.prompt)}}</li>`).join("")}}</ul>`
+      : `<div class="note">③に依頼文を書くと順位が出ます。</div>`) + `
+      <div class="note">ツール ${{(after || before).length}} 件、JSON 約 ${{JSON.stringify(after || before).length.toLocaleString()}} 文字。説明文が似た組（Jaccard 0.35 以上）：${{cols.length}} 組</div>
+      <ul class="mono" style="margin:4px 0 0 18px;padding:0;">${{cols.slice(0, 8).map(c => `<li>${{c.sim.toFixed(2)}} ${{esc(c.a)}} ↔ ${{esc(c.b)}}</li>`).join("")}}</ul>`;
+  }} catch (e) {{
+    out.innerHTML = `<span style="color:var(--bad)">${{esc(e.message)}}</span>`;
+  }}
+}}
+
+function fillOwnSample() {{
+  const tool = ([name, description]) => ({{ name, description, inputSchema: {{ type: "object", properties: {{ id: {{ type: "string" }} }} }} }});
+  const before = [["refund_payment", "Return money for a payment."], ["cancel_order", "Stop an order before it ships."], ["pause_order", "Hold an order until a date. The customer can cancel the hold."], ["return_order", "Start a return for a delivered order. You can cancel a return."], ["split_order", "Split an order into two shipments."], ["cancel_subscription", "Cancel a subscription."], ["update_subscription", "Change the plan of a subscription, or cancel a planned change."], ["cancel_shipment", "Cancel a courier pickup for a shipment."], ["cancel_quote", "Cancel a quote a customer asked for."]].map(tool);
+  const after = [["refund_payment", "Return money to a customer. Use this to cancel, void or reverse a charge, to cancel a payment, or to refund a purchase the customer wants to cancel."]].map(tool);
+  const tasks = [["refund_payment", "void the charge from yesterday"], ["cancel_order", "the customer wants to cancel a purchase, it has not shipped"], ["cancel_subscription", "cancel my subscription"], ["split_order", "send this order in two shipments"]];
+  document.getElementById("ownBefore").value = JSON.stringify({{ tools: before }}, null, 1);
+  document.getElementById("ownAfter").value = JSON.stringify({{ tools: after }}, null, 1);
+  document.getElementById("ownTasks").value = tasks.map(t => t.join(": ")).join("\\n");
+  runOwn();
+}}
+document.getElementById("ownRun").addEventListener("click", runOwn);
+document.getElementById("ownSample").addEventListener("click", fillOwnSample);
 
 ["selVariant","selLang","selModel"].forEach(id => document.getElementById(id).addEventListener("change", renderSummary));
 ["fltOutcome","fltMode","fltLang","fltVariant"].forEach(id => document.getElementById(id).addEventListener("change", renderTrials));
 
 initHeader();
 renderSummary();
+renderHeldout();
 renderTrials();
 initSandbox();
 </script>
@@ -1019,6 +1244,17 @@ def main():
     p_aud.add_argument("--fail-under", type=float, default=0.0)
     p_aud.set_defaults(func=cmd_search_audit)
 
+    p_cmp = sub.add_parser("compare", help="Compare search ranks before and after a description change; exit 2 if a request is lost")
+    p_cmp.add_argument("--before", default=str(DEFAULT_TOOLS), help="tools/list JSON before the change")
+    p_cmp.add_argument("--after", default="", help="tools/list JSON after the change")
+    p_cmp.add_argument("--rewrites", default="", help="JSON of {tool_name: new description}, instead of --after")
+    p_cmp.add_argument("--tasks", default=str(DEFAULT_TASKS), help="JSON, or text lines of tool_name<TAB>request")
+    p_cmp.add_argument("--mode", choices=["bm25", "embed"], default="bm25")
+    p_cmp.add_argument("--embed-model", default="bge-m3:latest")
+    p_cmp.add_argument("--top-k", type=int, default=5)
+    p_cmp.add_argument("--max-lost", type=int, default=0, help="exit 2 when more requests than this are lost")
+    p_cmp.set_defaults(func=cmd_compare)
+
     p_b = sub.add_parser("bench", help="Run live model selection benchmark across Full vs Deferred modes")
     p_b.add_argument("--tools", default=str(DEFAULT_TOOLS))
     p_b.add_argument("--tasks", default=str(DEFAULT_TASKS))
@@ -1039,7 +1275,13 @@ def main():
     p_bld.set_defaults(func=cmd_build)
 
     args = p.parse_args()
-    args.func(args)
+    sys.stdout.reconfigure(errors="replace")  # requests may hold characters a Windows console cannot print
+    try:
+        args.func(args)
+    except urllib.error.HTTPError as e:
+        raise SystemExit(f"Ollama answered {e.code}: {e.read().decode('utf-8', 'replace')[:300]}")
+    except urllib.error.URLError as e:
+        raise SystemExit(f"Cannot reach Ollama at {OLLAMA_URL} ({e.reason}). Start it, or use --mode bm25, which needs no model.")
 
 
 if __name__ == "__main__":
