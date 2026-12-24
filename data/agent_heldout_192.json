@@ -1,0 +1,2024 @@
+{
+  "generated_at_utc": "2026-12-24T10:06:48Z",
+  "index_spec": "Product-aligned BM25 & bge-m3 over 158 official GitHub MCP __toolsnaps__ (including parameter descriptions).",
+  "note": "192 unseen requests (96 en, 96 ja) written by authors who never saw the rewrites. Frontier queries were collected in 48-task batches; retry checks tested the exact Turn-1 BM25 misses.",
+  "bm25_summary": {
+    "raw_prompt": {
+      "ja_pure_en": 0,
+      "exact_name_in_query": 0,
+      "groups": {
+        "rewritten_en": {
+          "n": 24,
+          "official": 18,
+          "official_equiv": 19,
+          "en": 19,
+          "en_equiv": 20,
+          "en_ja": 19,
+          "en_ja_equiv": 20
+        },
+        "rewritten_ja": {
+          "n": 24,
+          "official": 6,
+          "official_equiv": 6,
+          "en": 7,
+          "en_equiv": 7,
+          "en_ja": 21,
+          "en_ja_equiv": 21
+        },
+        "neighbour_en": {
+          "n": 72,
+          "official": 57,
+          "official_equiv": 61,
+          "en": 56,
+          "en_equiv": 60,
+          "en_ja": 56,
+          "en_ja_equiv": 60
+        },
+        "neighbour_ja": {
+          "n": 72,
+          "official": 10,
+          "official_equiv": 12,
+          "en": 10,
+          "en_equiv": 12,
+          "en_ja": 9,
+          "en_ja_equiv": 9
+        }
+      },
+      "totals": {
+        "official": 91,
+        "en": 92,
+        "en_ja": 105,
+        "official_equiv": 98,
+        "en_equiv": 99,
+        "en_ja_equiv": 110
+      },
+      "lost_en": [
+        {
+          "id": "H057",
+          "lang": "en",
+          "tool": "add_issue_comment",
+          "before": 5,
+          "after": 6,
+          "query": "comment on prisma/prisma issue 1288: repro passes on 5.22 and blows up on 6.1"
+        },
+        {
+          "id": "H132",
+          "lang": "en",
+          "tool": "get_file_blame",
+          "before": 5,
+          "after": 14,
+          "query": "who last changed lines 40 through 90 of internal/retry/backoff.go on main in grafana/grafana"
+        },
+        {
+          "id": "H147",
+          "lang": "en",
+          "tool": "hide_pull_request_review_comment",
+          "before": 5,
+          "after": 6,
+          "query": "Mark the outdated line comment 10293847 on PR #510's diff in prism/frontend as hidden."
+        }
+      ],
+      "lost_en_ja": [
+        {
+          "id": "H057",
+          "lang": "en",
+          "tool": "add_issue_comment",
+          "before": 5,
+          "after": 6,
+          "query": "comment on prisma/prisma issue 1288: repro passes on 5.22 and blows up on 6.1"
+        },
+        {
+          "id": "H130",
+          "lang": "ja",
+          "tool": "merge_pull_request",
+          "before": 5,
+          "after": 6,
+          "query": "nextauthjs/next-auth の PR 42、squash で。「fix: ログインの競合」"
+        },
+        {
+          "id": "H132",
+          "lang": "en",
+          "tool": "get_file_blame",
+          "before": 5,
+          "after": 17,
+          "query": "who last changed lines 40 through 90 of internal/retry/backoff.go on main in grafana/grafana"
+        },
+        {
+          "id": "H147",
+          "lang": "en",
+          "tool": "hide_pull_request_review_comment",
+          "before": 5,
+          "after": 6,
+          "query": "Mark the outdated line comment 10293847 on PR #510's diff in prism/frontend as hidden."
+        }
+      ],
+      "gained_en_ja": [
+        {
+          "id": "H001",
+          "lang": "ja",
+          "tool": "get_file_blame",
+          "before": 0,
+          "after": 1,
+          "query": "akira/core-api の internal/auth/token.go の80行目から115行目、誰がどのコミットで最後に書き換えたか調べて。"
+        },
+        {
+          "id": "H011",
+          "lang": "ja",
+          "tool": "add_issue_comment",
+          "before": 29,
+          "after": 2,
+          "query": "hoshi/docs-site の Issue #204 に「手元のNode 22でも再現しました、調査引き取ります」ってコメント書いといて。"
+        },
+        {
+          "id": "H022",
+          "lang": "ja",
+          "tool": "add_issue_comment",
+          "before": 0,
+          "after": 1,
+          "query": "takumi/inventory-api のPR #153 の会話欄（コード差分じゃなくて通常のコメント欄）に、QA環境へのデプロイ完了したって投稿して。"
+        },
+        {
+          "id": "H023",
+          "lang": "ja",
+          "tool": "get_job_logs",
+          "before": 0,
+          "after": 1,
+          "query": "shota/data-pipeline のジョブ 30491822 の実行ログを確認して、最後のスタックトレースどうなってるか見たい。"
+        },
+        {
+          "id": "H032",
+          "lang": "ja",
+          "tool": "get_file_blame",
+          "before": 0,
+          "after": 1,
+          "query": "kenji/worker-rs の src/queue/retry.rs の200行目あたり、この定数いじったの誰のコミット？"
+        },
+        {
+          "id": "H035",
+          "lang": "ja",
+          "tool": "get_job_logs",
+          "before": 0,
+          "after": 1,
+          "query": "mei/mobile-ci でワークフロー実行 51928374 が失敗してるから、落ちたジョブのログまとめて引っ張ってきて。"
+        },
+        {
+          "id": "H052",
+          "lang": "ja",
+          "tool": "hide_issue_comment",
+          "before": 31,
+          "after": 1,
+          "query": "yui/helpdesk の Issue #88 のコメント 31902847、本題と関係ない雑談なのでオフ・トピックとして非表示にしてくれる？"
+        },
+        {
+          "id": "H102",
+          "lang": "en",
+          "tool": "add_issue_comment",
+          "before": 21,
+          "after": 1,
+          "query": "Post a quick note on issue #412 in pixelworks/renderer saying I reproduced it on macOS 15 and will dig in tomorrow."
+        },
+        {
+          "id": "H103",
+          "lang": "ja",
+          "tool": "get_file_blame",
+          "before": 0,
+          "after": 1,
+          "query": "hana/checkout-web の src/utils/tax.ts について、各行の最終変更者とコミット履歴をたどりたい。"
+        },
+        {
+          "id": "H107",
+          "lang": "ja",
+          "tool": "hide_issue_comment",
+          "before": 31,
+          "after": 2,
+          "query": "vitejs/vite issue 23 のコメント 88102、話がそれてるので最小化"
+        },
+        {
+          "id": "H113",
+          "lang": "en",
+          "tool": "add_issue_comment",
+          "before": 29,
+          "after": 5,
+          "query": "on PR 446 tailwindlabs/tailwindcss write in the conversation thread that design signed off. not a line comment on the diff"
+        },
+        {
+          "id": "H121",
+          "lang": "ja",
+          "tool": "hide_issue_comment",
+          "before": 31,
+          "after": 1,
+          "query": "django/django issue 7、コメント 100293 がスパムなので畳んで"
+        },
+        {
+          "id": "H125",
+          "lang": "ja",
+          "tool": "add_issue_comment",
+          "before": 0,
+          "after": 1,
+          "query": "oven-sh/bun の PR 903、タイムラインに「昼過ぎに入れる」って残して。行への指摘じゃない"
+        },
+        {
+          "id": "H153",
+          "lang": "en",
+          "tool": "hide_issue_comment",
+          "before": 7,
+          "after": 4,
+          "query": "collapse conversation comment 55109 on facebook/react PR 88. the timeline \"ping\", not anything attached to a diff line"
+        },
+        {
+          "id": "H162",
+          "lang": "ja",
+          "tool": "get_job_logs",
+          "before": 0,
+          "after": 1,
+          "query": "daichi/api-server のジョブ 77482910 のコンソール出力取って来て。どのテストで落ちてるか見たい。"
+        },
+        {
+          "id": "H173",
+          "lang": "ja",
+          "tool": "hide_issue_comment",
+          "before": 0,
+          "after": 1,
+          "query": "prettier/prettier の PR 410、タイムラインの「LGTM」コメント 22910 を隠して。diff の指摘ではない"
+        },
+        {
+          "id": "H184",
+          "lang": "ja",
+          "tool": "hide_issue_comment",
+          "before": 32,
+          "after": 1,
+          "query": "fumiko/oss-board の Issue #301 に付いたスパムっぽいコメント 66123984 を折りたたんで非表示にして。"
+        },
+        {
+          "id": "H188",
+          "lang": "ja",
+          "tool": "get_file_blame",
+          "before": 0,
+          "after": 1,
+          "query": "myorg/platform、production ブランチの deploy/helm/values.yaml。行ごとに最後に触ったコミットが知りたい"
+        }
+      ],
+      "miss_official": [
+        {
+          "id": "H001",
+          "lang": "ja",
+          "tool": "get_file_blame",
+          "rank": 0,
+          "query": "akira/core-api の internal/auth/token.go の80行目から115行目、誰がどのコミットで最後に書き換えたか調べて。"
+        },
+        {
+          "id": "H002",
+          "lang": "ja",
+          "tool": "issue_write",
+          "rank": 6,
+          "query": "cli/cli の issue 12、タイトルを「Windows でパスが化ける」に。本文の回避策の段は削る。コメント欄は触らない"
+        },
+        {
+          "id": "H004",
+          "lang": "ja",
+          "tool": "actions_run_trigger",
+          "rank": 0,
+          "query": "tsubasa/shop-front の deploy-staging ワークフローを develop ブランチで手動起動して。"
+        },
+        {
+          "id": "H005",
+          "lang": "en",
+          "tool": "issue_write",
+          "rank": 15,
+          "query": "fastapi/fastapi issue 19: retitle to \"Dependency cache ignores scope\" and remove the assignees. the issue itself, not a comment under it"
+        },
+        {
+          "id": "H009",
+          "lang": "ja",
+          "tool": "actions_list",
+          "rank": 0,
+          "query": "midori/backend-core に登録されてるワークフロー全部見せて。"
+        },
+        {
+          "id": "H011",
+          "lang": "ja",
+          "tool": "add_issue_comment",
+          "rank": 29,
+          "query": "hoshi/docs-site の Issue #204 に「手元のNode 22でも再現しました、調査引き取ります」ってコメント書いといて。"
+        },
+        {
+          "id": "H012",
+          "lang": "en",
+          "tool": "actions_get",
+          "rank": 9,
+          "query": "Check artifact 7721940 in northwind/mobile-app, I need its size and expiration timestamp."
+        },
+        {
+          "id": "H013",
+          "lang": "ja",
+          "tool": "get_file_contents",
+          "rank": 0,
+          "query": "ryo/infra-terraform の modules/vpc ディレクトリの下にどんなファイルが入ってるか見たい。"
+        },
+        {
+          "id": "H015",
+          "lang": "ja",
+          "tool": "hide_pull_request_review_comment",
+          "rank": 0,
+          "query": "jun/search-worker のPR #42 の変更行へのレビューコメント 29384756、前提が変わって古くなったから隠してくれる？"
+        },
+        {
+          "id": "H017",
+          "lang": "en",
+          "tool": "issue_write",
+          "rank": 25,
+          "query": "File a bug ticket in acme/billing-ui titled \"Invoice PDF breaks on non-ASCII customer names\", assign it to @ken, and add the bug and p1 labels."
+        },
+        {
+          "id": "H018",
+          "lang": "ja",
+          "tool": "unhide_issue_comment",
+          "rank": 31,
+          "query": "haruka/issue-hub の Issue #174 でさっき間違えて隠しちゃったコメント 90283741 を元の表示に戻して。"
+        },
+        {
+          "id": "H019",
+          "lang": "ja",
+          "tool": "actions_run_trigger",
+          "rank": 0,
+          "query": "ren/auth-service でさっき落ちたラン 33910482、一時的なネットワークエラーっぽいので再実行かけといて。"
+        },
+        {
+          "id": "H022",
+          "lang": "ja",
+          "tool": "add_issue_comment",
+          "rank": 0,
+          "query": "takumi/inventory-api のPR #153 の会話欄（コード差分じゃなくて通常のコメント欄）に、QA環境へのデプロイ完了したって投稿して。"
+        },
+        {
+          "id": "H023",
+          "lang": "ja",
+          "tool": "get_job_logs",
+          "rank": 0,
+          "query": "shota/data-pipeline のジョブ 30491822 の実行ログを確認して、最後のスタックトレースどうなってるか見たい。"
+        },
+        {
+          "id": "H024",
+          "lang": "ja",
+          "tool": "actions_list",
+          "rank": 0,
+          "query": "kaze/ios-app のラン 90231145 の中で走ったジョブを一覧で出してもらえる？"
+        },
+        {
+          "id": "H025",
+          "lang": "ja",
+          "tool": "actions_get",
+          "rank": 0,
+          "query": "haru/web-portal のジョブ 66301984、ログ本体じゃなくて開始時刻とステップごとの成否だけ見てくれる？"
+        },
+        {
+          "id": "H027",
+          "lang": "ja",
+          "tool": "update_issue_comment",
+          "rank": 0,
+          "query": "kana/web-core のPR #76 の通常会話コメント 87654321 を編集して、末尾に「※ステージング検証済み」を付け足しておいて。"
+        },
+        {
+          "id": "H028",
+          "lang": "ja",
+          "tool": "get_commit",
+          "rank": 0,
+          "query": "kubernetes/kubernetes、9af31bc の変更ファイルが切れてる。続きのページ"
+        },
+        {
+          "id": "H031",
+          "lang": "ja",
+          "tool": "add_pull_request_review_comment",
+          "rank": 0,
+          "query": "tokio-rs/axum の PR 17、保留中のレビューに Cargo.toml 40行へのコメントを足す。dev-deps が足りない"
+        },
+        {
+          "id": "H032",
+          "lang": "ja",
+          "tool": "get_file_blame",
+          "rank": 0,
+          "query": "kenji/worker-rs の src/queue/retry.rs の200行目あたり、この定数いじったの誰のコミット？"
+        },
+        {
+          "id": "H033",
+          "lang": "en",
+          "tool": "issue_write",
+          "rank": 8,
+          "query": "Close issue #619 in tundra/cli and remove the needs-triage label since it's a duplicate of #580."
+        },
+        {
+          "id": "H035",
+          "lang": "ja",
+          "tool": "get_job_logs",
+          "rank": 0,
+          "query": "mei/mobile-ci でワークフロー実行 51928374 が失敗してるから、落ちたジョブのログまとめて引っ張ってきて。"
+        },
+        {
+          "id": "H036",
+          "lang": "ja",
+          "tool": "add_issue_comment",
+          "rank": 20,
+          "query": "vitejs/vite の issue 87 に「macOS 15 でも同じとこで死ぬ」って書いといて"
+        },
+        {
+          "id": "H037",
+          "lang": "ja",
+          "tool": "issue_write",
+          "rank": 0,
+          "query": "golang/go の 88 をクローズして wontfix を付けて"
+        },
+        {
+          "id": "H038",
+          "lang": "ja",
+          "tool": "get_commit",
+          "rank": 0,
+          "query": "golang/go の c0ffee12、メッセージと触ったファイル"
+        },
+        {
+          "id": "H039",
+          "lang": "ja",
+          "tool": "add_pull_request_review_comment",
+          "rank": 0,
+          "query": "riku/etl-jobs のPR #14 で保留中の自分のレビューに、parser/csv.py の102行目へ「UTF-8 BOM付きファイルだとコケそう」ってコメント入れたい。"
+        },
+        {
+          "id": "H040",
+          "lang": "ja",
+          "tool": "add_pull_request_review_comment",
+          "rank": 55,
+          "query": "natsuki/frontend のPR #92 の下書きレビューに、src/hooks/useCart.ts の33行目へのレビューコメントとして「依存配列にuserId足した方が安全」と追加しておいて。"
+        },
+        {
+          "id": "H041",
+          "lang": "ja",
+          "tool": "list_commits",
+          "rank": 0,
+          "query": "hiro/admin-panel の feature/dark-mode ブランチにどんなコミット積まれてるか履歴を並べて。"
+        },
+        {
+          "id": "H044",
+          "lang": "ja",
+          "tool": "update_issue_comment",
+          "rank": 29,
+          "query": "yuuta/infra-scripts の Issue #59 のコメント 39485712 の中身直してほしい、設定例のリージョンを us-east-1 から ap-northeast-1 に変更して。"
+        },
+        {
+          "id": "H047",
+          "lang": "ja",
+          "tool": "unhide_issue_comment",
+          "rank": 0,
+          "query": "masato/core-server のPR #83 の会話欄で折りたたまれているコメント 61524389、やっぱり重要な前提が書いてあったから再表示して。"
+        },
+        {
+          "id": "H052",
+          "lang": "ja",
+          "tool": "hide_issue_comment",
+          "rank": 31,
+          "query": "yui/helpdesk の Issue #88 のコメント 31902847、本題と関係ない雑談なのでオフ・トピックとして非表示にしてくれる？"
+        },
+        {
+          "id": "H058",
+          "lang": "ja",
+          "tool": "list_commits",
+          "rank": 0,
+          "query": "hashicorp/terraform の release/1.4、12月に入ったコミットだけ"
+        },
+        {
+          "id": "H059",
+          "lang": "ja",
+          "tool": "update_issue_comment",
+          "rank": 0,
+          "query": "cli/cli PR 44 の会話コメント 77821、「marge」を「merge」に。レビューの行コメントは変えない"
+        },
+        {
+          "id": "H060",
+          "lang": "ja",
+          "tool": "get_file_blame",
+          "rank": 10,
+          "query": "shadcn-ui/ui の components/Button.tsx、上から40行だけでいいから各行の sha"
+        },
+        {
+          "id": "H061",
+          "lang": "en",
+          "tool": "update_issue_comment",
+          "rank": 6,
+          "query": "Rewrite comment 60718293 on issue #94 in dune/analytics so it says May 12 instead of May 5 for the rollout date."
+        },
+        {
+          "id": "H062",
+          "lang": "ja",
+          "tool": "update_issue_comment",
+          "rank": 29,
+          "query": "prisma/prisma issue 9、コメント 551002 の本文を「回避はやめて 6.2 で直った」に差し替え"
+        },
+        {
+          "id": "H063",
+          "lang": "ja",
+          "tool": "hide_pull_request_review_comment",
+          "rank": 15,
+          "query": "sota/api-client のPR #95 のコード差分についてるインラインレビューコメント 73829104、もう修正済みだから resolved として折りたたんで。"
+        },
+        {
+          "id": "H065",
+          "lang": "ja",
+          "tool": "get_commit",
+          "rank": 0,
+          "query": "momo/payment-core のコミット 4b8d19e の中身を詳しく見せて。変更ファイルとコミットメッセージ全文が知りたい。"
+        },
+        {
+          "id": "H067",
+          "lang": "ja",
+          "tool": "hide_pull_request_review_comment",
+          "rank": 7,
+          "query": "ayaka/design-kit のPR #163 のdiff上に重複して付いちゃったレビュー指摘 51908234 を非表示にしておいて。"
+        },
+        {
+          "id": "H068",
+          "lang": "en",
+          "tool": "get_file_blame",
+          "rank": 0,
+          "query": "Trace who introduced the retry timeout on lines 110-130 of src/http/client.ts in kestrel/sdk-js."
+        },
+        {
+          "id": "H070",
+          "lang": "ja",
+          "tool": "actions_run_trigger",
+          "rank": 0,
+          "query": "aoi/batch-worker の実行 61209483、古いブランチのまま回っちゃってるから今すぐ止めて。"
+        },
+        {
+          "id": "H075",
+          "lang": "ja",
+          "tool": "hide_pull_request_review_comment",
+          "rank": 0,
+          "query": "ruby/ruby の PR 19、parser.y に付いた古い行コメント 44109 を畳みたい"
+        },
+        {
+          "id": "H078",
+          "lang": "ja",
+          "tool": "get_commit",
+          "rank": 0,
+          "query": "yuzu/notification-svc のコミット 19e6c3a でどのファイルがいじられたかピンポイントで調べたい。"
+        },
+        {
+          "id": "H079",
+          "lang": "ja",
+          "tool": "merge_pull_request",
+          "rank": 0,
+          "query": "rina/landing-page のPR #62 をそのまま main にマージしておいてくれる？"
+        },
+        {
+          "id": "H080",
+          "lang": "ja",
+          "tool": "issue_write",
+          "rank": 0,
+          "query": "kazuki/booking-app に新しくバグ起票して。タイトル「Safariで日付ピッカーが二重に開く」、ラベルは bug と frontend でお願い。"
+        },
+        {
+          "id": "H082",
+          "lang": "en",
+          "tool": "get_file_contents",
+          "rank": 35,
+          "query": "Read package.json on the release-v2 branch of zenith/admin-ui."
+        },
+        {
+          "id": "H083",
+          "lang": "ja",
+          "tool": "get_file_contents",
+          "rank": 0,
+          "query": "tsuki/web-client の main ブランチにある vite.config.ts の中身を読んで見せて。"
+        },
+        {
+          "id": "H084",
+          "lang": "ja",
+          "tool": "add_pull_request_review_comment",
+          "rank": 0,
+          "query": "kaede/order-service のPR #211 で作りかけのレビューに、service/discount.go の57行目へ「ゼロ除算のガード抜けてるかも」ってインライン指摘を足して。"
+        },
+        {
+          "id": "H086",
+          "lang": "ja",
+          "tool": "merge_pull_request",
+          "rank": 0,
+          "query": "kei/sdk-python のPR #209、リベースマージして。"
+        },
+        {
+          "id": "H087",
+          "lang": "ja",
+          "tool": "add_pull_request_review_comment",
+          "rank": 0,
+          "query": "biomejs/biome PR 640、出し切ってないレビューのまま src/parser.ts 88行目に「null 素通りしてる」って付けて"
+        },
+        {
+          "id": "H091",
+          "lang": "ja",
+          "tool": "update_issue_comment",
+          "rank": 42,
+          "query": "sho/api-docs の Issue #122 にさっき投稿したコメント 54321987 の本文、URL間違ってたから https://status.example.com/v2 に書き換えて。"
+        },
+        {
+          "id": "H095",
+          "lang": "ja",
+          "tool": "issue_write",
+          "rank": 9,
+          "query": "tetsuya/ops-tools の Issue #115 の本文に再現手順「キャッシュ削除後に再ログイン」を追記して、担当者も @sato に変えて。"
+        },
+        {
+          "id": "H096",
+          "lang": "ja",
+          "tool": "update_issue_comment",
+          "rank": 30,
+          "query": "golang/go issue 70 のコメント 30011、本文の 12ms を 4ms に。issue 本文の方は触らない"
+        },
+        {
+          "id": "H097",
+          "lang": "en",
+          "tool": "get_file_contents",
+          "rank": 21,
+          "query": "list the files in crates/serde/src at tag v1.0.210, serde-rs/serde"
+        },
+        {
+          "id": "H099",
+          "lang": "en",
+          "tool": "add_issue_comment",
+          "rank": 6,
+          "query": "Drop a thumbs-up reaction on comment 192837465 in vega/design-system so they know I agree."
+        },
+        {
+          "id": "H100",
+          "lang": "ja",
+          "tool": "actions_list",
+          "rank": 0,
+          "query": "sora-ops/k8s-manifests で release.yml が直近何回か動いた履歴を並べてほしい。"
+        },
+        {
+          "id": "H102",
+          "lang": "en",
+          "tool": "add_issue_comment",
+          "rank": 21,
+          "query": "Post a quick note on issue #412 in pixelworks/renderer saying I reproduced it on macOS 15 and will dig in tomorrow."
+        },
+        {
+          "id": "H103",
+          "lang": "ja",
+          "tool": "get_file_blame",
+          "rank": 0,
+          "query": "hana/checkout-web の src/utils/tax.ts について、各行の最終変更者とコミット履歴をたどりたい。"
+        },
+        {
+          "id": "H104",
+          "lang": "ja",
+          "tool": "hide_pull_request_review_comment",
+          "rank": 9,
+          "query": "microsoft/vscode PR 77、src/diff.ts の変更行についてるインライン 33012 を最小化"
+        },
+        {
+          "id": "H107",
+          "lang": "ja",
+          "tool": "hide_issue_comment",
+          "rank": 31,
+          "query": "vitejs/vite issue 23 のコメント 88102、話がそれてるので最小化"
+        },
+        {
+          "id": "H108",
+          "lang": "ja",
+          "tool": "issue_write",
+          "rank": 14,
+          "query": "mio/data-hub の Issue #408 をクローズして、整理のため wontfix ラベル付けておいて。"
+        },
+        {
+          "id": "H111",
+          "lang": "ja",
+          "tool": "actions_list",
+          "rank": 0,
+          "query": "myorg/web の deploy-preview、最近流れたやつ一覧で"
+        },
+        {
+          "id": "H112",
+          "lang": "ja",
+          "tool": "get_file_blame",
+          "rank": 0,
+          "query": "date-fns/date-fns の main、src/utils/date.ts の 120〜160行、各行の最終変更"
+        },
+        {
+          "id": "H113",
+          "lang": "en",
+          "tool": "add_issue_comment",
+          "rank": 29,
+          "query": "on PR 446 tailwindlabs/tailwindcss write in the conversation thread that design signed off. not a line comment on the diff"
+        },
+        {
+          "id": "H114",
+          "lang": "ja",
+          "tool": "unhide_issue_comment",
+          "rank": 28,
+          "query": "vitejs/vite の issue 23、コメント 88102 を再表示して。さっき畳んだやつ"
+        },
+        {
+          "id": "H115",
+          "lang": "ja",
+          "tool": "list_commits",
+          "rank": 0,
+          "query": "nao/store-backend の main ブランチの直近15件くらいのコミット一覧見せて。"
+        },
+        {
+          "id": "H116",
+          "lang": "en",
+          "tool": "issue_write",
+          "rank": 10,
+          "query": "close prisma/prisma#441 and stick labels bug and regression on it"
+        },
+        {
+          "id": "H117",
+          "lang": "ja",
+          "tool": "hide_pull_request_review_comment",
+          "rank": 7,
+          "query": "gin-gonic/gin PR 256 のレビューコメント 8088。diff 上の指摘だから隠す。タイムラインは触らない"
+        },
+        {
+          "id": "H121",
+          "lang": "ja",
+          "tool": "hide_issue_comment",
+          "rank": 31,
+          "query": "django/django issue 7、コメント 100293 がスパムなので畳んで"
+        },
+        {
+          "id": "H122",
+          "lang": "ja",
+          "tool": "actions_list",
+          "rank": 8,
+          "query": "run 22881 についてるジョブと成果物、cookpad/global-web"
+        },
+        {
+          "id": "H125",
+          "lang": "ja",
+          "tool": "add_issue_comment",
+          "rank": 0,
+          "query": "oven-sh/bun の PR 903、タイムラインに「昼過ぎに入れる」って残して。行への指摘じゃない"
+        },
+        {
+          "id": "H126",
+          "lang": "ja",
+          "tool": "get_file_contents",
+          "rank": 0,
+          "query": "koto/ml-serving の src/predict/handler.py のコードそのまま開いてくれる？"
+        },
+        {
+          "id": "H128",
+          "lang": "ja",
+          "tool": "merge_pull_request",
+          "rank": 0,
+          "query": "gin-gonic/gin の 903 を main へ。マージコミットでお願い"
+        },
+        {
+          "id": "H129",
+          "lang": "ja",
+          "tool": "list_commits",
+          "rank": 75,
+          "query": "chika/docs-hub で develop ブランチの最近のコミットを50件ほどリストアップしてくれる？"
+        },
+        {
+          "id": "H134",
+          "lang": "ja",
+          "tool": "unhide_issue_comment",
+          "rank": 28,
+          "query": "eiko/portal-web の Issue #402 の非表示になってるコメント 18273645 の折りたたみを解除してほしい。"
+        },
+        {
+          "id": "H136",
+          "lang": "ja",
+          "tool": "get_file_contents",
+          "rank": 0,
+          "query": "grafana/loki タグ v3.0.0 の cmd/server に何のファイルがある？"
+        },
+        {
+          "id": "H138",
+          "lang": "ja",
+          "tool": "unhide_issue_comment",
+          "rank": 28,
+          "query": "django/django issue 7 の 100293、最小化を取り消して元の表示に戻して"
+        },
+        {
+          "id": "H145",
+          "lang": "en",
+          "tool": "get_file_blame",
+          "rank": 9,
+          "query": "Who last touched lines 45 to 70 of pkg/ratelimit/limiter.go in acme/edge-proxy?"
+        },
+        {
+          "id": "H146",
+          "lang": "en",
+          "tool": "get_file_contents",
+          "rank": 30,
+          "query": "open apps/web/package.json on the canary branch of calcom/cal.com"
+        },
+        {
+          "id": "H151",
+          "lang": "ja",
+          "tool": "issue_write",
+          "rank": 6,
+          "query": "prisma/prisma に issue 立てて。タイトル「shadow db が空だと migrate dev が落ちる」、本文は再現手順3つ"
+        },
+        {
+          "id": "H153",
+          "lang": "en",
+          "tool": "hide_issue_comment",
+          "rank": 7,
+          "query": "collapse conversation comment 55109 on facebook/react PR 88. the timeline \"ping\", not anything attached to a diff line"
+        },
+        {
+          "id": "H155",
+          "lang": "en",
+          "tool": "get_file_contents",
+          "rank": 0,
+          "query": "What files are inside the migrations/ folder in harbor/postgres-schema?"
+        },
+        {
+          "id": "H156",
+          "lang": "ja",
+          "tool": "get_commit",
+          "rank": 0,
+          "query": "shin/analytics-ui のコミット f0c2a718、誰がいつ積んで何行くらい変わってるか確認して。"
+        },
+        {
+          "id": "H158",
+          "lang": "ja",
+          "tool": "get_file_contents",
+          "rank": 0,
+          "query": "acme/control-plane、ブランチ feat/billing の config/prod.yaml の内容"
+        },
+        {
+          "id": "H161",
+          "lang": "ja",
+          "tool": "add_pull_request_review_comment",
+          "rank": 0,
+          "query": "hashicorp/vault PR 1204、右側 auth.go の 55行。未提出のレビューに「token がログに出てる」"
+        },
+        {
+          "id": "H162",
+          "lang": "ja",
+          "tool": "get_job_logs",
+          "rank": 0,
+          "query": "daichi/api-server のジョブ 77482910 のコンソール出力取って来て。どのテストで落ちてるか見たい。"
+        },
+        {
+          "id": "H163",
+          "lang": "ja",
+          "tool": "actions_get",
+          "rank": 0,
+          "query": "アーティファクト 30911、名前とバイト数と期限。ファイルの中身は要らない"
+        },
+        {
+          "id": "H165",
+          "lang": "ja",
+          "tool": "get_file_contents",
+          "rank": 0,
+          "query": "denoland/deno の main の README、本文そのまま"
+        },
+        {
+          "id": "H166",
+          "lang": "en",
+          "tool": "get_file_contents",
+          "rank": 0,
+          "query": "read .github/CODEOWNERS on main, kubernetes/kubernetes"
+        },
+        {
+          "id": "H168",
+          "lang": "en",
+          "tool": "list_commits",
+          "rank": 6,
+          "query": "Pull the commit history of the feat/oauth-pkce branch in lark/identity-service."
+        },
+        {
+          "id": "H173",
+          "lang": "ja",
+          "tool": "hide_issue_comment",
+          "rank": 0,
+          "query": "prettier/prettier の PR 410、タイムラインの「LGTM」コメント 22910 を隠して。diff の指摘ではない"
+        },
+        {
+          "id": "H175",
+          "lang": "en",
+          "tool": "get_file_contents",
+          "rank": 0,
+          "query": "Show me the source code of src/middleware/cors.py in falcon/gateway."
+        },
+        {
+          "id": "H179",
+          "lang": "en",
+          "tool": "issue_write",
+          "rank": 8,
+          "query": "file an issue on elastic/elasticsearch, title \"ILM explain 500s when the policy is gone\", body is the stack from my last message"
+        },
+        {
+          "id": "H182",
+          "lang": "ja",
+          "tool": "get_commit",
+          "rank": 0,
+          "query": "redis/redis の dadc0de、いつ誰が、親コミットはどれ"
+        },
+        {
+          "id": "H183",
+          "lang": "ja",
+          "tool": "actions_get",
+          "rank": 0,
+          "query": "sakura-dev/payments のワークフロー実行 849201122 の詳細を確認して。どのブランチで動いて、今どういうステータス？"
+        },
+        {
+          "id": "H184",
+          "lang": "ja",
+          "tool": "hide_issue_comment",
+          "rank": 32,
+          "query": "fumiko/oss-board の Issue #301 に付いたスパムっぽいコメント 66123984 を折りたたんで非表示にして。"
+        },
+        {
+          "id": "H185",
+          "lang": "ja",
+          "tool": "unhide_issue_comment",
+          "rank": 0,
+          "query": "prettier/prettier PR 410 のタイムラインコメント 22910、非表示を解除"
+        },
+        {
+          "id": "H186",
+          "lang": "ja",
+          "tool": "list_commits",
+          "rank": 13,
+          "query": "astral-sh/ruff の main、直近100件の一覧。個別コミットの差分はいらない"
+        },
+        {
+          "id": "H188",
+          "lang": "ja",
+          "tool": "get_file_blame",
+          "rank": 0,
+          "query": "myorg/platform、production ブランチの deploy/helm/values.yaml。行ごとに最後に触ったコミットが知りたい"
+        },
+        {
+          "id": "H189",
+          "lang": "ja",
+          "tool": "actions_get",
+          "rank": 20,
+          "query": "yuki-lab/data-sync にあるアーティファクト ID 551029 の容量と有効期限を調べたい。"
+        },
+        {
+          "id": "H190",
+          "lang": "en",
+          "tool": "issue_write",
+          "rank": 12,
+          "query": "Edit the title and description of issue #234 in coral/mobile so it mentions Android 15 as well, not just iOS."
+        }
+      ]
+    },
+    "opus-5.6": {
+      "ja_pure_en": 96,
+      "exact_name_in_query": 0,
+      "groups": {
+        "rewritten_en": {
+          "n": 24,
+          "official": 24,
+          "official_equiv": 24,
+          "en": 24,
+          "en_equiv": 24,
+          "en_ja": 23,
+          "en_ja_equiv": 23
+        },
+        "rewritten_ja": {
+          "n": 24,
+          "official": 22,
+          "official_equiv": 22,
+          "en": 23,
+          "en_equiv": 23,
+          "en_ja": 22,
+          "en_ja_equiv": 22
+        },
+        "neighbour_en": {
+          "n": 72,
+          "official": 70,
+          "official_equiv": 71,
+          "en": 70,
+          "en_equiv": 71,
+          "en_ja": 70,
+          "en_ja_equiv": 71
+        },
+        "neighbour_ja": {
+          "n": 72,
+          "official": 67,
+          "official_equiv": 68,
+          "en": 67,
+          "en_equiv": 68,
+          "en_ja": 67,
+          "en_ja_equiv": 68
+        }
+      },
+      "totals": {
+        "official": 183,
+        "en": 184,
+        "en_ja": 182,
+        "official_equiv": 185,
+        "en_equiv": 186,
+        "en_ja_equiv": 184
+      },
+      "lost_en": [
+        {
+          "id": "H036",
+          "lang": "ja",
+          "tool": "add_issue_comment",
+          "before": 5,
+          "after": 6,
+          "query": "create issue comment"
+        }
+      ],
+      "lost_en_ja": [
+        {
+          "id": "H036",
+          "lang": "ja",
+          "tool": "add_issue_comment",
+          "before": 5,
+          "after": 6,
+          "query": "create issue comment"
+        },
+        {
+          "id": "H142",
+          "lang": "en",
+          "tool": "add_issue_comment",
+          "before": 5,
+          "after": 6,
+          "query": "add pull request comment not review comment"
+        }
+      ],
+      "gained_en_ja": [
+        {
+          "id": "H022",
+          "lang": "ja",
+          "tool": "add_issue_comment",
+          "before": 7,
+          "after": 1,
+          "query": "add comment to pull request conversation"
+        }
+      ],
+      "miss_official": [
+        {
+          "id": "H022",
+          "lang": "ja",
+          "tool": "add_issue_comment",
+          "rank": 7,
+          "query": "add comment to pull request conversation"
+        },
+        {
+          "id": "H027",
+          "lang": "ja",
+          "tool": "update_issue_comment",
+          "rank": 6,
+          "query": "edit pull request general comment text"
+        },
+        {
+          "id": "H037",
+          "lang": "ja",
+          "tool": "issue_write",
+          "rank": 22,
+          "query": "close issue and add label"
+        },
+        {
+          "id": "H075",
+          "lang": "ja",
+          "tool": "hide_pull_request_review_comment",
+          "rank": 6,
+          "query": "collapse pull request review comment"
+        },
+        {
+          "id": "H095",
+          "lang": "ja",
+          "tool": "issue_write",
+          "rank": 6,
+          "query": "update issue body and assignees"
+        },
+        {
+          "id": "H108",
+          "lang": "ja",
+          "tool": "issue_write",
+          "rank": 22,
+          "query": "close issue and add label"
+        },
+        {
+          "id": "H116",
+          "lang": "en",
+          "tool": "issue_write",
+          "rank": 7,
+          "query": "close issue and set labels"
+        },
+        {
+          "id": "H125",
+          "lang": "ja",
+          "tool": "add_issue_comment",
+          "rank": 10,
+          "query": "comment on pull request timeline"
+        },
+        {
+          "id": "H155",
+          "lang": "en",
+          "tool": "get_file_contents",
+          "rank": 110,
+          "query": "list files in repository folder"
+        }
+      ]
+    },
+    "gpt-6.2-sol": {
+      "ja_pure_en": 73,
+      "exact_name_in_query": 90,
+      "groups": {
+        "rewritten_en": {
+          "n": 24,
+          "official": 20,
+          "official_equiv": 20,
+          "en": 22,
+          "en_equiv": 22,
+          "en_ja": 22,
+          "en_ja_equiv": 22
+        },
+        "rewritten_ja": {
+          "n": 24,
+          "official": 21,
+          "official_equiv": 21,
+          "en": 22,
+          "en_equiv": 22,
+          "en_ja": 23,
+          "en_ja_equiv": 23
+        },
+        "neighbour_en": {
+          "n": 72,
+          "official": 71,
+          "official_equiv": 72,
+          "en": 71,
+          "en_equiv": 72,
+          "en_ja": 71,
+          "en_ja_equiv": 72
+        },
+        "neighbour_ja": {
+          "n": 72,
+          "official": 72,
+          "official_equiv": 72,
+          "en": 72,
+          "en_equiv": 72,
+          "en_ja": 72,
+          "en_ja_equiv": 72
+        }
+      },
+      "totals": {
+        "official": 184,
+        "en": 187,
+        "en_ja": 188,
+        "official_equiv": 185,
+        "en_equiv": 188,
+        "en_ja_equiv": 189
+      },
+      "lost_en": [],
+      "lost_en_ja": [],
+      "gained_en_ja": [
+        {
+          "id": "H022",
+          "lang": "ja",
+          "tool": "add_issue_comment",
+          "before": 6,
+          "after": 1,
+          "query": "post general pull request conversation comment using issue comment API"
+        },
+        {
+          "id": "H102",
+          "lang": "en",
+          "tool": "add_issue_comment",
+          "before": 21,
+          "after": 5,
+          "query": "submit a text note to a numbered GitHub issue discussion"
+        },
+        {
+          "id": "H125",
+          "lang": "ja",
+          "tool": "add_issue_comment",
+          "before": 7,
+          "after": 3,
+          "query": "leave a top-level PR timeline message via issue comments"
+        },
+        {
+          "id": "H142",
+          "lang": "en",
+          "tool": "add_issue_comment",
+          "before": 16,
+          "after": 1,
+          "query": "publish general PR conversation comment with @mention"
+        }
+      ],
+      "miss_official": [
+        {
+          "id": "H022",
+          "lang": "ja",
+          "tool": "add_issue_comment",
+          "rank": 6,
+          "query": "post general pull request conversation comment using issue comment API"
+        },
+        {
+          "id": "H036",
+          "lang": "ja",
+          "tool": "add_issue_comment",
+          "rank": 20,
+          "query": "create a reply on an existing GitHub issue by issue number"
+        },
+        {
+          "id": "H057",
+          "lang": "en",
+          "tool": "add_issue_comment",
+          "rank": 9,
+          "query": "write new issue comment containing reproduction details"
+        },
+        {
+          "id": "H081",
+          "lang": "en",
+          "tool": "hide_issue_comment",
+          "rank": 6,
+          "query": "fold away a drive-by issue reply using comment minimization"
+        },
+        {
+          "id": "H102",
+          "lang": "en",
+          "tool": "add_issue_comment",
+          "rank": 21,
+          "query": "submit a text note to a numbered GitHub issue discussion"
+        },
+        {
+          "id": "H116",
+          "lang": "en",
+          "tool": "issue_write",
+          "rank": 8,
+          "query": "GitHub issue_write close an issue and add bug and regression labels"
+        },
+        {
+          "id": "H125",
+          "lang": "ja",
+          "tool": "add_issue_comment",
+          "rank": 7,
+          "query": "leave a top-level PR timeline message via issue comments"
+        },
+        {
+          "id": "H142",
+          "lang": "en",
+          "tool": "add_issue_comment",
+          "rank": 16,
+          "query": "publish general PR conversation comment with @mention"
+        }
+      ]
+    }
+  },
+  "embed_summary": {
+    "raw_prompt": {
+      "groups": {
+        "rewritten_en": {
+          "n": 24,
+          "official": 19,
+          "en": 19,
+          "en_ja": 21
+        },
+        "rewritten_ja": {
+          "n": 24,
+          "official": 18,
+          "en": 19,
+          "en_ja": 20
+        },
+        "neighbour_en": {
+          "n": 72,
+          "official": 49,
+          "en": 49,
+          "en_ja": 49
+        },
+        "neighbour_ja": {
+          "n": 72,
+          "official": 41,
+          "en": 41,
+          "en_ja": 41
+        }
+      },
+      "totals": {
+        "official": 127,
+        "en": 128,
+        "en_ja": 131
+      },
+      "lost_en_ja": [
+        {
+          "id": "H011",
+          "lang": "ja",
+          "tool": "add_issue_comment",
+          "before": 3,
+          "after": 24,
+          "query": "hoshi/docs-site の Issue #204 に「手元のNode 22でも再現しました、調査引き取ります」ってコメント書いといて。"
+        }
+      ],
+      "gained_en_ja": [
+        {
+          "id": "H001",
+          "lang": "ja",
+          "tool": "get_file_blame",
+          "before": 9,
+          "after": 1,
+          "query": "akira/core-api の internal/auth/token.go の80行目から115行目、誰がどのコミットで最後に書き換えたか調べて。"
+        },
+        {
+          "id": "H022",
+          "lang": "ja",
+          "tool": "add_issue_comment",
+          "before": 7,
+          "after": 1,
+          "query": "takumi/inventory-api のPR #153 の会話欄（コード差分じゃなくて通常のコメント欄）に、QA環境へのデプロイ完了したって投稿して。"
+        },
+        {
+          "id": "H068",
+          "lang": "en",
+          "tool": "get_file_blame",
+          "before": 7,
+          "after": 1,
+          "query": "Trace who introduced the retry timeout on lines 110-130 of src/http/client.ts in kestrel/sdk-js."
+        },
+        {
+          "id": "H125",
+          "lang": "ja",
+          "tool": "add_issue_comment",
+          "before": 7,
+          "after": 5,
+          "query": "oven-sh/bun の PR 903、タイムラインに「昼過ぎに入れる」って残して。行への指摘じゃない"
+        },
+        {
+          "id": "H142",
+          "lang": "en",
+          "tool": "add_issue_comment",
+          "before": 9,
+          "after": 2,
+          "query": "Leave a general comment on PR #89 in finch/ledger (not on the diff) asking @maya if she's ok waiting until after Friday's release."
+        }
+      ]
+    },
+    "opus-5.6": {
+      "groups": {
+        "rewritten_en": {
+          "n": 24,
+          "official": 23,
+          "en": 22,
+          "en_ja": 22
+        },
+        "rewritten_ja": {
+          "n": 24,
+          "official": 23,
+          "en": 23,
+          "en_ja": 23
+        },
+        "neighbour_en": {
+          "n": 72,
+          "official": 68,
+          "en": 68,
+          "en_ja": 68
+        },
+        "neighbour_ja": {
+          "n": 72,
+          "official": 68,
+          "en": 68,
+          "en_ja": 68
+        }
+      },
+      "totals": {
+        "official": 182,
+        "en": 181,
+        "en_ja": 181
+      },
+      "lost_en_ja": [
+        {
+          "id": "H149",
+          "lang": "en",
+          "tool": "hide_issue_comment",
+          "before": 5,
+          "after": 8,
+          "query": "minimize pull request comment as outdated"
+        }
+      ],
+      "gained_en_ja": []
+    },
+    "gpt-6.2-sol": {
+      "groups": {
+        "rewritten_en": {
+          "n": 24,
+          "official": 23,
+          "en": 22,
+          "en_ja": 22
+        },
+        "rewritten_ja": {
+          "n": 24,
+          "official": 22,
+          "en": 22,
+          "en_ja": 21
+        },
+        "neighbour_en": {
+          "n": 72,
+          "official": 72,
+          "en": 72,
+          "en_ja": 72
+        },
+        "neighbour_ja": {
+          "n": 72,
+          "official": 72,
+          "en": 72,
+          "en_ja": 72
+        }
+      },
+      "totals": {
+        "official": 189,
+        "en": 188,
+        "en_ja": 187
+      },
+      "lost_en_ja": [
+        {
+          "id": "H036",
+          "lang": "ja",
+          "tool": "add_issue_comment",
+          "before": 2,
+          "after": 6,
+          "query": "create a reply on an existing GitHub issue by issue number"
+        },
+        {
+          "id": "H050",
+          "lang": "ja",
+          "tool": "add_issue_comment",
+          "before": 2,
+          "after": 6,
+          "query": "create eyes reaction on issue comment using comment_id"
+        },
+        {
+          "id": "H057",
+          "lang": "en",
+          "tool": "add_issue_comment",
+          "before": 4,
+          "after": 16,
+          "query": "write new issue comment containing reproduction details"
+        },
+        {
+          "id": "H153",
+          "lang": "en",
+          "tool": "hide_issue_comment",
+          "before": 2,
+          "after": 6,
+          "query": "collapse pull request timeline issue comment using minimizeComment"
+        }
+      ],
+      "gained_en_ja": [
+        {
+          "id": "H107",
+          "lang": "ja",
+          "tool": "hide_issue_comment",
+          "before": 7,
+          "after": 2,
+          "query": "collapse an off-topic GitHub issue comment by numeric ID"
+        },
+        {
+          "id": "H142",
+          "lang": "en",
+          "tool": "add_issue_comment",
+          "before": 9,
+          "after": 1,
+          "query": "publish general PR conversation comment with @mention"
+        }
+      ]
+    }
+  },
+  "retry_on_turn1_misses": {
+    "opus-5.6": [
+      {
+        "id": "T01_en",
+        "expected": "add_issue_comment",
+        "action": "search",
+        "query2": "add_issue_comment add a new comment to an issue or pull request",
+        "rank2": 2,
+        "recovered": true
+      },
+      {
+        "id": "H022",
+        "expected": "add_issue_comment",
+        "action": "search",
+        "query2": "add_issue_comment add a new comment to an issue or pull request",
+        "rank2": 2,
+        "recovered": true
+      },
+      {
+        "id": "H027",
+        "expected": "update_issue_comment",
+        "action": "search",
+        "query2": "update_issue_comment update body of existing issue or pull request conversation comment",
+        "rank2": 1,
+        "recovered": true
+      },
+      {
+        "id": "H037",
+        "expected": "issue_write",
+        "action": "search",
+        "query2": "issue_write create or update issue state labels",
+        "rank2": 1,
+        "recovered": true
+      },
+      {
+        "id": "H075",
+        "expected": "hide_pull_request_review_comment",
+        "action": "search",
+        "query2": "hide_pull_request_review_comment hide minimize inline review comment on pull request diff",
+        "rank2": 1,
+        "recovered": true
+      },
+      {
+        "id": "H095",
+        "expected": "issue_write",
+        "action": "search",
+        "query2": "issue_write create or update issue body assignees",
+        "rank2": 2,
+        "recovered": true
+      },
+      {
+        "id": "H108",
+        "expected": "issue_write",
+        "action": "search",
+        "query2": "issue_write create or update issue state labels",
+        "rank2": 1,
+        "recovered": true
+      },
+      {
+        "id": "H116",
+        "expected": "issue_write",
+        "action": "search",
+        "query2": "issue_write create or update issue state labels",
+        "rank2": 1,
+        "recovered": true
+      },
+      {
+        "id": "H125",
+        "expected": "add_issue_comment",
+        "action": "search",
+        "query2": "add_issue_comment add a new comment to an issue or pull request",
+        "rank2": 2,
+        "recovered": true
+      },
+      {
+        "id": "H155",
+        "expected": "get_file_contents",
+        "action": "call",
+        "tool": "get_repository_tree",
+        "recovered": false
+      }
+    ],
+    "gpt-6.2-sol": [
+      {
+        "id": "H022",
+        "expected": "add_issue_comment",
+        "action": "search",
+        "query2": "add_issue_comment create a top-level pull request conversation comment using the PR number as issue_number",
+        "rank2": 1,
+        "recovered": true
+      },
+      {
+        "id": "H036",
+        "expected": "add_issue_comment",
+        "action": "search",
+        "query2": "add_issue_comment create a new comment on an existing GitHub issue by issue_number",
+        "rank2": 1,
+        "recovered": true
+      },
+      {
+        "id": "H057",
+        "expected": "add_issue_comment",
+        "action": "search",
+        "query2": "add_issue_comment post a new top-level GitHub issue comment with body and issue_number",
+        "rank2": 2,
+        "recovered": true
+      },
+      {
+        "id": "H081",
+        "expected": "hide_issue_comment",
+        "action": "search",
+        "query2": "hide_issue_comment minimize an existing GitHub issue comment by comment_id with classifier OFF_TOPIC",
+        "rank2": 1,
+        "recovered": true
+      },
+      {
+        "id": "H102",
+        "expected": "add_issue_comment",
+        "action": "search",
+        "query2": "add_issue_comment post a text comment on a GitHub issue using issue_number and body",
+        "rank2": 1,
+        "recovered": true
+      },
+      {
+        "id": "H116",
+        "expected": "issue_write",
+        "action": "search",
+        "query2": "update_issue or issue_write update an existing GitHub issue with state closed and labels in the same call",
+        "rank2": 1,
+        "recovered": true
+      },
+      {
+        "id": "H125",
+        "expected": "add_issue_comment",
+        "action": "search",
+        "query2": "add_issue_comment create a general PR timeline comment using the pull request number as issue_number",
+        "rank2": 1,
+        "recovered": true
+      },
+      {
+        "id": "H142",
+        "expected": "add_issue_comment",
+        "action": "search",
+        "query2": "add_issue_comment create a top-level pull request conversation comment with an @mention in the body",
+        "rank2": 3,
+        "recovered": true
+      }
+    ]
+  },
+  "queries": {
+    "opus-5.6": {
+      "H001": "git blame file lines last commit author",
+      "H010": "get job logs",
+      "H011": "add comment to issue",
+      "H014": "minimize comment off-topic",
+      "H020": "add reaction to issue comment",
+      "H021": "get failed job logs for workflow run",
+      "H022": "add comment to pull request conversation",
+      "H023": "download workflow job logs",
+      "H032": "blame file line range",
+      "H035": "workflow run failed jobs logs",
+      "H036": "create issue comment",
+      "H050": "add eyes reaction to issue comment",
+      "H052": "hide issue comment as off-topic",
+      "H057": "add issue comment",
+      "H060": "git blame per-line commit sha",
+      "H068": "git blame file",
+      "H074": "get logs of failed jobs in workflow run",
+      "H081": "hide comment on issue",
+      "H088": "fetch failed job logs workflow run",
+      "H098": "minimize issue comment",
+      "H099": "add thumbs up reaction to comment",
+      "H102": "post comment on issue",
+      "H103": "blame file line authorship commit history",
+      "H105": "raw job logs GitHub Actions",
+      "H107": "minimize comment",
+      "H110": "issue comment reaction +1",
+      "H112": "git blame line range last change",
+      "H113": "add general comment to pull request thread",
+      "H120": "minimize comment as spam",
+      "H121": "hide spam comment on issue",
+      "H124": "get workflow job log content",
+      "H125": "comment on pull request timeline",
+      "H131": "file blame by branch ref",
+      "H132": "who last modified lines in file blame",
+      "H133": "get file blame line range",
+      "H135": "actions job log output",
+      "H139": "download raw job log text",
+      "H142": "add pull request comment not review comment",
+      "H145": "git blame lines of file",
+      "H149": "minimize pull request comment as outdated",
+      "H153": "minimize conversation comment on pull request",
+      "H157": "line-by-line authorship git blame",
+      "H162": "get job console output logs",
+      "H173": "hide pull request conversation comment",
+      "H174": "hide comment outdated pull request",
+      "H181": "get GitHub Actions job logs",
+      "H184": "collapse hide spam issue comment",
+      "H188": "blame file last commit for each line",
+      "H012": "get workflow run artifact details size expiration",
+      "H072": "get workflow job status and steps",
+      "H025": "get a single workflow job start time and step results",
+      "H034": "get workflow definition by workflow id",
+      "H048": "list artifacts for a workflow run",
+      "H051": "list workflows in repository",
+      "H009": "list all GitHub Actions workflows registered in a repository",
+      "H024": "list jobs for a workflow run",
+      "H007": "delete workflow run logs",
+      "H106": "rerun failed jobs in a workflow run",
+      "H004": "run workflow manually dispatch on branch",
+      "H016": "re-run only failed jobs actions run",
+      "H053": "add comment to pending pull request review line side",
+      "H094": "add line comment to my pending pull request review",
+      "H031": "add review comment to pending review",
+      "H039": "add comment on file line to pending pull request review",
+      "H003": "get commit parents stats verification",
+      "H030": "get commit details diff stats author",
+      "H028": "get commit changed files pagination page",
+      "H038": "get commit message and files",
+      "H082": "get file contents from branch",
+      "H097": "list directory contents at tag ref",
+      "H013": "get directory contents list files in repository path",
+      "H083": "read file contents repository ref",
+      "H026": "minimize pull request review comment resolved",
+      "H045": "hide pull request review comment on diff",
+      "H015": "minimize inline review comment outdated",
+      "H063": "hide pull request inline review comment as resolved",
+      "H005": "update issue title and assignees",
+      "H017": "create issue with labels and assignees",
+      "H002": "update issue title and body",
+      "H037": "close issue and add label",
+      "H049": "list commits on branch",
+      "H071": "list commits since date on branch",
+      "H041": "list commit history of a branch",
+      "H058": "list commits since until date range",
+      "H046": "merge pull request rebase",
+      "H090": "merge pull request merge commit method",
+      "H055": "squash merge pull request",
+      "H079": "merge pull request",
+      "H006": "unminimize issue comment",
+      "H066": "unminimize pull request conversation comment",
+      "H018": "restore hidden issue comment unminimize",
+      "H047": "unhide minimized comment on pull request conversation",
+      "H008": "update pull request conversation comment body",
+      "H029": "edit issue comment on pull request conversation",
+      "H027": "edit pull request general comment text",
+      "H044": "update issue comment body",
+      "H019": "rerun failed workflow run",
+      "H033": "update issue state and labels",
+      "H040": "add comment to pending pull request review",
+      "H042": "get commit details with changed files",
+      "H043": "update issue comment body",
+      "H054": "list workflow run jobs and artifacts",
+      "H056": "minimize pull request review comment as outdated",
+      "H059": "edit pull request conversation comment",
+      "H061": "edit existing issue comment",
+      "H062": "update issue comment text",
+      "H064": "hide inline review comment on pull request diff",
+      "H065": "get commit message and files",
+      "H067": "minimize duplicate pull request review comment",
+      "H069": "trigger workflow dispatch",
+      "H070": "cancel workflow run",
+      "H073": "list commits on a branch",
+      "H075": "collapse pull request review comment",
+      "H076": "list workflows in repository",
+      "H077": "edit issue comment",
+      "H078": "get files changed in a commit",
+      "H080": "create issue with labels",
+      "H084": "add inline comment to pending review",
+      "H085": "get commit",
+      "H086": "merge pull request rebase",
+      "H087": "add line comment to pending pull request review",
+      "H089": "get workflow run details",
+      "H091": "update comment on issue",
+      "H092": "show commit details author message files",
+      "H093": "unminimize issue comment",
+      "H095": "update issue body and assignees",
+      "H096": "modify issue comment content",
+      "H100": "list workflow runs for a workflow file",
+      "H101": "minimize review comment duplicate",
+      "H104": "minimize inline pull request review comment",
+      "H108": "close issue and add label",
+      "H109": "get workflow job status",
+      "H111": "list recent workflow runs",
+      "H114": "unhide minimized issue comment",
+      "H115": "list commits",
+      "H116": "close issue and set labels",
+      "H117": "hide pull request review comment",
+      "H118": "merge pull request with rebase method",
+      "H119": "add multi-line review comment to pending pull request review",
+      "H122": "list jobs and artifacts for workflow run",
+      "H123": "squash merge pull request with commit message",
+      "H126": "get file contents",
+      "H127": "unminimize comment on issue",
+      "H128": "merge pull request merge commit",
+      "H129": "list commits on a branch",
+      "H130": "merge pull request squash",
+      "H134": "unminimize issue comment",
+      "H136": "get repository contents directory at ref",
+      "H137": "list commits repository branch",
+      "H138": "unhide minimized issue comment",
+      "H140": "get commit details changed files pagination",
+      "H141": "merge pull request",
+      "H143": "get workflow run details",
+      "H144": "unminimize pull request timeline comment",
+      "H146": "get file contents from branch",
+      "H147": "minimize pull request review comment outdated",
+      "H148": "rebase merge pull request",
+      "H150": "add comment to pending pull request review",
+      "H151": "create issue",
+      "H152": "add inline comment to pending review",
+      "H154": "list workflow runs",
+      "H155": "list files in repository folder",
+      "H156": "get commit author date and stats",
+      "H158": "get file contents",
+      "H159": "list commits since date",
+      "H160": "update issue comment body",
+      "H161": "add line comment to pending review draft",
+      "H163": "get workflow artifact metadata",
+      "H164": "cancel workflow run",
+      "H165": "get README file contents",
+      "H166": "read file from repository",
+      "H167": "rerun failed jobs workflow run",
+      "H168": "commit history of branch",
+      "H169": "delete workflow run logs",
+      "H170": "list repository workflows",
+      "H171": "list branch commit history",
+      "H172": "restore hidden issue comment unminimize",
+      "H175": "get file source code contents",
+      "H176": "trigger workflow dispatch run",
+      "H177": "merge pull request merge commit method",
+      "H178": "get workflow run status",
+      "H179": "open new issue with title and body",
+      "H180": "get artifact name size expiration",
+      "H182": "get single commit by sha",
+      "H183": "workflow run details by ID",
+      "H185": "unminimize comment on pull request",
+      "H186": "list recent commits main",
+      "H187": "cancel in-progress actions run",
+      "H189": "get actions artifact details",
+      "H190": "update issue title and body",
+      "H191": "list recent runs for a workflow file",
+      "H192": "add review comment to pending pull request review"
+    },
+    "gpt-6.2-sol": {
+      "H001": "git blame file line range author commit SHA",
+      "H010": "get_job_logs GitHub Actions lint job by job_id",
+      "H011": "add_issue_comment post body to existing GitHub issue",
+      "H014": "minimize issue comment as OFF_TOPIC by comment ID",
+      "H020": "add thumbs-up reaction to GitHub issue comment +1",
+      "H021": "get_job_logs run_id failed_only download all failed job logs",
+      "H022": "post general pull request conversation comment using issue comment API",
+      "H023": "retrieve GitHub Actions job log text tail stack trace",
+      "H032": "blame source line to find the commit and author that last edited a constant",
+      "H035": "fetch logs for every failed job in a workflow run by run ID",
+      "H036": "create a reply on an existing GitHub issue by issue number",
+      "H050": "create eyes reaction on issue comment using comment_id",
+      "H052": "hide off-topic discussion comment on an issue with minimizeComment classifier",
+      "H057": "write new issue comment containing reproduction details",
+      "H060": "file blame first 40 lines last modifying commit SHA per line",
+      "H068": "trace line range provenance in repository file Git blame author and revision",
+      "H074": "GitHub Actions workflow run retrieve full output of unsuccessful jobs",
+      "H081": "fold away a drive-by issue reply using comment minimization",
+      "H088": "download failing job outputs for Actions workflow run failed_only",
+      "H098": "minimize_comment issue reply classifier off topic",
+      "H099": "react to comment ID with thumbs up GitHub add reaction",
+      "H102": "submit a text note to a numbered GitHub issue discussion",
+      "H103": "show per-line last author and commit history with file blame",
+      "H105": "fetch raw Actions job execution log contents return_content job_id",
+      "H107": "collapse an off-topic GitHub issue comment by numeric ID",
+      "H110": "set +1 emoji reaction on an existing issue reply",
+      "H112": "get file blame for main branch at lines 120 to 160",
+      "H113": "add_issue_comment to pull request number for a conversation-level post",
+      "H120": "minimize GitHub issue comment with SPAM classification",
+      "H121": "mark spam reply collapsed on issue by comment ID",
+      "H124": "get workflow job log body by job ID with return_content",
+      "H125": "leave a top-level PR timeline message via issue comments",
+      "H131": "Git blame Dockerfile on release branch show last commit per line",
+      "H132": "find last editor and commit for source lines on main using blame",
+      "H133": "get_file_blame path ref main start_line end_line",
+      "H135": "read CI execution logs for a specific GitHub Actions job number",
+      "H139": "download raw job log text for specified run_id and job_id",
+      "H142": "publish general PR conversation comment with @mention",
+      "H145": "attribute each line in a file range to its latest Git commit and contributor",
+      "H149": "minimize outdated bot comment in pull request conversation OUTDATED",
+      "H153": "collapse pull request timeline issue comment using minimizeComment",
+      "H157": "inspect line-by-line authorship and change commits for repository YAML file",
+      "H162": "read Actions job console output by ID to identify failed test",
+      "H173": "hide a top-level PR conversation reply by comment identifier",
+      "H174": "mark stale pull request timeline notification comment minimized as outdated",
+      "H181": "retrieve console log for one Actions job to inspect assertion failure",
+      "H184": "hide suspected spam issue comment by minimizing it with SPAM reason",
+      "H188": "blame repository path at production branch ref for latest commit on every line",
+      "H012": "GitHub actions_get get_artifact by artifact ID size_in_bytes expires_at",
+      "H072": "GitHub actions_get get_workflow_job by job ID status started_at completed_at step timing",
+      "H025": "GitHub get_workflow_job ジョブIDで開始時刻と各ステップの conclusion を取得",
+      "H034": "GitHub actions_get get_workflow workflow_id workflow definition path",
+      "H048": "GitHub actions_list list_workflow_run_artifacts by run ID downloadable build outputs",
+      "H051": "GitHub actions_list list_workflows configured GitHub Actions workflows in a repository",
+      "H009": "GitHub list_workflows リポジトリに登録されている全ワークフローを一覧取得",
+      "H024": "GitHub actions_list list_workflow_jobs run_id ワークフロー実行内のジョブ一覧",
+      "H007": "GitHub Actions delete_workflow_run_logs delete log archive by run ID",
+      "H106": "GitHub actions_run rerun_failed_jobs retry only failed jobs in a workflow run",
+      "H004": "GitHub actions_run run_workflow_dispatch workflow_id ref develop 手動起動",
+      "H016": "GitHub Actions rerun_failed_jobs run_id 失敗したジョブだけ再実行",
+      "H053": "GitHub add_comment_to_pending_review inline draft PR review comment path line side LEFT",
+      "H094": "GitHub add_comment_to_pending_review attach a line comment to my existing pending pull request review",
+      "H031": "GitHub add_comment_to_pending_review 保留中のPRレビューに path line を指定してコメント追加",
+      "H039": "GitHub PR 自分の未送信レビューの差分行にコメントを追加 add_comment_to_pending_review",
+      "H003": "GitHub get_commit by SHA return parent commits diff stats and signature verification",
+      "H030": "GitHub get_commit sha retrieve commit author additions deletions and changed files",
+      "H028": "GitHub get_commit sha page perPage コミットの変更ファイルの次ページ",
+      "H038": "GitHub get_commit コミットSHAからメッセージと変更ファイルを取得",
+      "H082": "GitHub get_file_contents package.json at branch ref release-v2",
+      "H097": "GitHub get_file_contents list repository directory entries at a tag ref",
+      "H013": "GitHub get_file_contents ディレクトリパスを指定して配下のファイルを一覧取得",
+      "H083": "GitHub get_file_contents branch main の vite.config.ts の内容を読む",
+      "H026": "GitHub minimize_review_comment by ID inline pull request diff comment classifier RESOLVED",
+      "H045": "GitHub minimize_pull_request_review_comment hide an individual inline diff comment by comment ID",
+      "H015": "GitHub minimize_review_comment 古くなったPR差分のインラインコメントを OUTDATED で折りたたむ",
+      "H063": "GitHub PR コード差分のレビューコメントIDを指定して RESOLVED で非表示 minimize_review_comment",
+      "H005": "GitHub issue_write update issue title and clear assignees with empty list",
+      "H017": "GitHub issue_write create issue with title assignees and labels",
+      "H002": "GitHub issue_write update Issue番号を指定してタイトルと本文を編集",
+      "H037": "GitHub issue_write update Issueを closed に変更して wontfix ラベルを付ける",
+      "H049": "GitHub list_commits sha main perPage 40 commit subjects and SHAs",
+      "H071": "GitHub list_commits for main branch filtered by since and until this week",
+      "H041": "GitHub list_commits sha に feature/dark-mode を指定してブランチのコミット履歴を取得",
+      "H058": "GitHub list_commits release/1.4 のコミットを since until で12月に絞る",
+      "H046": "GitHub merge_pull_request merge_method rebase by PR number",
+      "H090": "GitHub merge_pull_request merge_method merge create a merge commit",
+      "H055": "GitHub merge_pull_request merge_method squash でPRをマージ",
+      "H079": "GitHub merge_pull_request PR番号を指定して main に通常マージ",
+      "H006": "GitHub unminimize_issue_comment restore minimized issue comment by ID",
+      "H066": "GitHub unminimize_issue_comment make a collapsed pull request conversation comment visible",
+      "H018": "GitHub unminimize_issue_comment 非表示にしたIssueコメントをID指定で再表示",
+      "H047": "GitHub PR会話欄の折りたたまれた通常コメントを unminimize_issue_comment で元に戻す",
+      "H008": "GitHub update_issue_comment edit body of a PR conversation comment by comment ID",
+      "H029": "GitHub update_issue_comment correct text in an existing pull request conversation comment",
+      "H027": "GitHub update_issue_comment PRの通常会話コメントをIDで指定して本文の末尾に追記",
+      "H044": "GitHub update_issue_comment Issueの既存コメント本文をコメントIDで編集",
+      "H019": "GitHub Actions rerun_workflow_run retry an existing failed run by run ID",
+      "H033": "GitHub issue_write close issue as duplicate and remove needs-triage label",
+      "H040": "GitHub add_comment_to_pending_review add inline comment to an existing draft pull request review at a file line",
+      "H042": "GitHub get_commit by SHA include changed files",
+      "H043": "GitHub update_issue_comment edit an existing issue comment body by comment ID",
+      "H054": "GitHub Actions actions_list list_workflow_jobs and list_workflow_run_artifacts for a run ID",
+      "H056": "GitHub minimize_comment collapse an outdated inline pull request review comment by ID",
+      "H059": "GitHub update_issue_comment edit a pull request conversation comment body by comment ID",
+      "H061": "GitHub edit existing issue comment update body by comment ID",
+      "H062": "GitHub update_issue_comment replace the body of a posted issue comment",
+      "H064": "GitHub minimize_comment hide an inline review comment on a pull request diff",
+      "H065": "GitHub get_commit retrieve full commit message and changed files for a SHA",
+      "H067": "GitHub minimize_comment hide duplicate pull request diff review comment as redundant",
+      "H069": "GitHub Actions run_workflow workflow_dispatch trigger nightly on ref main",
+      "H070": "GitHub Actions cancel_workflow_run stop an in-progress run by run ID",
+      "H073": "GitHub list_commits recent commits on a branch ref perPage 20",
+      "H075": "GitHub minimize_comment collapse an old line-level pull request review comment",
+      "H076": "GitHub Actions list_workflows enumerate workflow definitions in a repository",
+      "H077": "GitHub update_issue_comment edit a posted issue comment body by ID",
+      "H078": "GitHub get_commit list files modified by a specific commit SHA",
+      "H080": "GitHub issue_write create repository issue with title and labels",
+      "H084": "GitHub add_comment_to_pending_review attach an inline file and line comment to a pending PR review",
+      "H085": "GitHub get_commit inspect full commit message and touched files",
+      "H086": "GitHub merge_pull_request with merge_method rebase",
+      "H087": "GitHub add_comment_to_pending_review add line comment and leave review pending",
+      "H089": "GitHub Actions actions_get get_workflow_run by ID actor head_sha conclusion",
+      "H091": "GitHub update_issue_comment change the URL in an existing issue comment body",
+      "H092": "GitHub get_commit show commit author message and renamed files by SHA",
+      "H093": "GitHub unminimize_comment restore visibility of a hidden issue comment",
+      "H095": "GitHub issue_read get issue body and issue_write update body and assignees",
+      "H096": "GitHub update_issue_comment modify the text of an existing comment by comment ID",
+      "H100": "GitHub Actions list_workflow_runs recent execution history for workflow filename",
+      "H101": "GitHub minimize_comment mark an inline pull request review comment as redundant and hide it",
+      "H104": "GitHub minimize_comment collapse an inline comment on a changed pull request line",
+      "H108": "GitHub issue_write update issue state closed and add wontfix label",
+      "H109": "GitHub Actions actions_get get_workflow_job by job ID status conclusion",
+      "H111": "GitHub Actions list_workflow_runs for a named workflow recent runs",
+      "H114": "GitHub unminimize_comment unhide a previously collapsed issue comment",
+      "H115": "GitHub list_commits on main branch limit to 15 recent commits",
+      "H116": "GitHub issue_write close an issue and add bug and regression labels",
+      "H117": "GitHub minimize_comment hide a pull request diff review comment by ID",
+      "H118": "GitHub merge_pull_request rebase merge method",
+      "H119": "GitHub add_comment_to_pending_review multiline inline comment start_line line path on draft PR review",
+      "H122": "GitHub Actions list_workflow_jobs list_workflow_run_artifacts for a workflow run ID",
+      "H123": "GitHub merge_pull_request squash merge with custom commit message",
+      "H126": "GitHub get_file_contents read raw source at a repository file path",
+      "H127": "GitHub unminimize_comment uncollapse an issue comment by ID",
+      "H128": "GitHub merge_pull_request with merge_method merge create a merge commit",
+      "H129": "list_commits recent commits on a repository branch sha perPage 50",
+      "H130": "merge_pull_request squash merge with custom commit title",
+      "H134": "unminimize_comment expand a hidden GitHub issue comment by ID",
+      "H136": "get_file_contents list directory entries at a Git tag ref",
+      "H137": "list_commits branch commit list newest first perPage 30",
+      "H138": "unminimize_comment undo issue comment minimization restore visibility",
+      "H140": "get_commit changed files pagination page perPage for commit SHA",
+      "H141": "merge_pull_request merge approved pull request using squash method",
+      "H143": "actions_get get_workflow_run by run ID conclusion timestamps head SHA",
+      "H144": "unminimize_comment restore collapsed pull request conversation timeline comment",
+      "H146": "get_file_contents read package.json from a named branch ref",
+      "H147": "minimize_comment hide an inline pull request review comment on the diff",
+      "H148": "merge_pull_request rebase merge method",
+      "H150": "add_comment_to_pending_review inline feedback on a pull request diff hunk by file path and line",
+      "H151": "issue_write create GitHub issue with title and reproduction steps in body",
+      "H152": "add_comment_to_pending_review insert inline remark into an existing unsubmitted PR review path line",
+      "H154": "actions_list list_workflow_runs recent executions for a named CI workflow",
+      "H155": "get_file_contents enumerate files under a repository folder path",
+      "H156": "get_commit by SHA author committer dates additions deletions stats",
+      "H158": "get_file_contents fetch YAML file from feature branch ref",
+      "H159": "list_commits filter by branch and since date",
+      "H160": "update_issue_comment edit existing GitHub issue comment body by comment ID",
+      "H161": "add_comment_to_pending_review PR review comment RIGHT side file path line number",
+      "H163": "get_artifact actions_get artifact metadata by ID name size_in_bytes expires_at",
+      "H164": "cancel_workflow_run stop a running GitHub Actions job sequence by run ID",
+      "H165": "get_file_contents raw README text at refs/heads/main",
+      "H166": "get_file_contents read .github/CODEOWNERS on main",
+      "H167": "rerun_failed_jobs GitHub Actions retry only failed jobs in an existing workflow run",
+      "H168": "list_commits retrieve commit history for a feature branch using its ref",
+      "H169": "delete_workflow_run_logs remove GitHub Actions logs by run ID",
+      "H170": "actions_list list_workflows enumerate all repository workflow names",
+      "H171": "list_commits return the commit log for a named branch",
+      "H172": "unminimize_comment reveal a previously hidden issue discussion comment",
+      "H175": "get_file_contents read Python source at a repository path on the default branch",
+      "H176": "run_workflow workflow_dispatch trigger a named Actions workflow on a staging ref",
+      "H177": "merge_pull_request standard merge commit merge_method merge",
+      "H178": "get_workflow_run look up Actions run status and run_started_at by ID",
+      "H179": "issue_write create repository issue from supplied title and stack trace body",
+      "H180": "get_artifact GitHub Actions retrieve artifact record name archive size expiration date",
+      "H182": "get_commit inspect commit author date and parent SHAs",
+      "H183": "actions_get get_workflow_run details head_branch and current status",
+      "H185": "unminimize_comment unhide a pull request timeline comment by ID",
+      "H186": "list_commits latest 100 commit summaries on main perPage",
+      "H187": "cancel_workflow_run abort an in-progress GitHub Actions run by repository and run ID",
+      "H189": "get_artifact look up GitHub Actions artifact size and expiry by artifact ID",
+      "H190": "issue_write update existing issue title and description body by issue number",
+      "H191": "list_workflow_runs find recent run records by workflow filename deploy.yml",
+      "H192": "add_comment_to_pending_review attach a line-specific note to a pending pull request review"
+    }
+  }
+}

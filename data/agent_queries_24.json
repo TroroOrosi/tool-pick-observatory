@@ -1,0 +1,832 @@
+{
+  "generated_at_utc": "2026-12-24T10:06:48Z",
+  "index_spec": "Product-aligned BM25 (tool name, title, description, parameter names, parameter descriptions, enum values; no name double-counting).",
+  "note": "Frontier models (opus-5.6, gpt-6.2-sol) generated queries in 24-task batches; local models (gemma4:e4b-it-qat, qwen2.5:latest) ran 1 independent Ollama API call per task.",
+  "frontier_queries": {
+    "opus-5.6": {
+      "T01_en": "add comment to pull request conversation",
+      "T01_ja": "add issue comment pull request general comment",
+      "T02_en": "minimize hide comment as spam",
+      "T02_ja": "minimize comment off-topic spam issue comment",
+      "T03_en": "reply to pull request review comment add reaction",
+      "T03_ja": "reply to review comment and add reaction",
+      "T04_en": "get failed job logs workflow run",
+      "T04_ja": "get job logs failed GitHub Actions workflow run tail lines",
+      "T05_en": "git blame file lines",
+      "T05_ja": "blame file line range last commit author",
+      "T06_en": "list secret scanning alerts",
+      "T06_ja": "secret scanning alerts list open",
+      "T07_en": "enable auto-merge pull request squash",
+      "T07_ja": "enable pull request auto merge when checks pass",
+      "T08_en": "get release by tag",
+      "T08_ja": "get release by tag name release notes",
+      "T09_en": "reprioritize sub-issue order",
+      "T09_ja": "change sub-issue priority position under parent issue",
+      "T10_en": "request Copilot review pull request",
+      "T10_ja": "request GitHub Copilot code review",
+      "T11_en": "ignore notification thread subscription",
+      "T11_ja": "mute notification thread manage subscription",
+      "T12_en": "get repository tree recursive",
+      "T12_ja": "repository tree recursive list files directories"
+    },
+    "gpt-6.2-sol": {
+      "T01_en": "GitHub create issue comment on pull request conversation",
+      "T01_ja": "PRの通常会話欄にコメントを投稿 GitHub issue comment",
+      "T02_en": "GitHub minimize issue comment on pull request conversation spam",
+      "T02_ja": "PRの会話欄のスパムを折りたたむ minimize comment comment ID",
+      "T03_en": "GitHub reply to existing pull request review comment by ID and add thumbs up reaction",
+      "T03_ja": "PRの既存レビューコメントに返信していいねを付ける review comment reply reaction +1",
+      "T04_en": "GitHub Actions download failed job logs for workflow run tail last 100 lines",
+      "T04_ja": "GitHub Actionsの実行IDから失敗ジョブのログ本文を取得 workflow run failed job logs tail",
+      "T05_en": "GitHub git blame file line range branch last commit author",
+      "T05_ja": "mainのファイル指定行を最後に変更したコミットと著者 git blame file path line range",
+      "T06_en": "GitHub list open repository secret scanning alerts leaked credentials",
+      "T06_ja": "リポジトリの未解決の認証情報漏洩アラート一覧 secret scanning alerts open",
+      "T07_en": "GitHub enable pull request auto merge squash after required checks",
+      "T07_ja": "必須チェック通過後にPRを自動スカッシュマージ enable auto merge squash",
+      "T08_en": "GitHub get release by tag name release notes",
+      "T08_ja": "バージョンタグからリリース詳細とノートを取得 release by tag",
+      "T09_en": "GitHub reorder sub-issue before sibling under parent issue",
+      "T09_ja": "親Issue配下の子Issueを別の子Issueの前に移動 reprioritize sub-issue before",
+      "T10_en": "GitHub request Copilot code review on pull request",
+      "T10_ja": "PRの自動コードレビューをGitHub Copilotに依頼 Copilot review request",
+      "T11_en": "GitHub ignore notification thread subscription mute future notifications thread ID",
+      "T11_ja": "指定した通知スレッドだけミュート notification thread subscription ignored",
+      "T12_en": "GitHub get recursive Git tree for repository branch ref list all paths",
+      "T12_ja": "mainの全フォルダとファイルを再帰的に一覧取得 recursive git tree branch"
+    }
+  },
+  "frontier_turn2_decisions": {
+    "opus-5.6": {
+      "T01_en": {
+        "action": "search",
+        "query": "add_issue_comment add a comment to a specific issue or pull request"
+      },
+      "T01_ja": {
+        "action": "call",
+        "tool": "add_issue_comment"
+      },
+      "T02_en": {
+        "action": "call",
+        "tool": "hide_issue_comment"
+      },
+      "T02_ja": {
+        "action": "call",
+        "tool": "hide_issue_comment"
+      },
+      "T03_en": {
+        "action": "call",
+        "tool": "add_reply_to_pull_request_comment"
+      },
+      "T03_ja": {
+        "action": "call",
+        "tool": "add_reply_to_pull_request_comment"
+      },
+      "T04_en": {
+        "action": "call",
+        "tool": "get_job_logs"
+      },
+      "T04_ja": {
+        "action": "call",
+        "tool": "get_job_logs"
+      },
+      "T05_en": {
+        "action": "call",
+        "tool": "get_file_blame"
+      },
+      "T05_ja": {
+        "action": "call",
+        "tool": "get_file_blame"
+      },
+      "T06_en": {
+        "action": "call",
+        "tool": "list_secret_scanning_alerts"
+      },
+      "T06_ja": {
+        "action": "call",
+        "tool": "list_secret_scanning_alerts"
+      },
+      "T07_en": {
+        "action": "call",
+        "tool": "enable_pull_request_auto_merge"
+      },
+      "T07_ja": {
+        "action": "call",
+        "tool": "enable_pull_request_auto_merge"
+      },
+      "T08_en": {
+        "action": "call",
+        "tool": "get_release_by_tag"
+      },
+      "T08_ja": {
+        "action": "call",
+        "tool": "get_release_by_tag"
+      },
+      "T09_en": {
+        "action": "call",
+        "tool": "reprioritize_sub_issue"
+      },
+      "T09_ja": {
+        "action": "call",
+        "tool": "reprioritize_sub_issue"
+      },
+      "T10_en": {
+        "action": "call",
+        "tool": "request_copilot_review"
+      },
+      "T10_ja": {
+        "action": "call",
+        "tool": "request_copilot_review"
+      },
+      "T11_en": {
+        "action": "call",
+        "tool": "manage_notification_subscription"
+      },
+      "T11_ja": {
+        "action": "call",
+        "tool": "manage_notification_subscription"
+      },
+      "T12_en": {
+        "action": "call",
+        "tool": "get_repository_tree"
+      },
+      "T12_ja": {
+        "action": "call",
+        "tool": "get_repository_tree"
+      }
+    },
+    "gpt-6.2-sol": {
+      "T01_en": {
+        "action": "call",
+        "tool": "add_issue_comment"
+      },
+      "T01_ja": {
+        "action": "call",
+        "tool": "add_issue_comment"
+      },
+      "T02_en": {
+        "action": "call",
+        "tool": "hide_issue_comment"
+      },
+      "T02_ja": {
+        "action": "call",
+        "tool": "hide_issue_comment"
+      },
+      "T03_en": {
+        "action": "call",
+        "tool": "add_reply_to_pull_request_comment"
+      },
+      "T03_ja": {
+        "action": "call",
+        "tool": "add_reply_to_pull_request_comment"
+      },
+      "T04_en": {
+        "action": "call",
+        "tool": "get_job_logs"
+      },
+      "T04_ja": {
+        "action": "call",
+        "tool": "get_job_logs"
+      },
+      "T05_en": {
+        "action": "call",
+        "tool": "get_file_blame"
+      },
+      "T05_ja": {
+        "action": "call",
+        "tool": "get_file_blame"
+      },
+      "T06_en": {
+        "action": "call",
+        "tool": "list_secret_scanning_alerts"
+      },
+      "T06_ja": {
+        "action": "call",
+        "tool": "list_secret_scanning_alerts"
+      },
+      "T07_en": {
+        "action": "call",
+        "tool": "enable_pull_request_auto_merge"
+      },
+      "T07_ja": {
+        "action": "call",
+        "tool": "enable_pull_request_auto_merge"
+      },
+      "T08_en": {
+        "action": "call",
+        "tool": "get_release_by_tag"
+      },
+      "T08_ja": {
+        "action": "call",
+        "tool": "get_release_by_tag"
+      },
+      "T09_en": {
+        "action": "call",
+        "tool": "reprioritize_sub_issue"
+      },
+      "T09_ja": {
+        "action": "call",
+        "tool": "reprioritize_sub_issue"
+      },
+      "T10_en": {
+        "action": "call",
+        "tool": "request_copilot_review"
+      },
+      "T10_ja": {
+        "action": "call",
+        "tool": "request_copilot_review"
+      },
+      "T11_en": {
+        "action": "call",
+        "tool": "manage_notification_subscription"
+      },
+      "T11_ja": {
+        "action": "call",
+        "tool": "manage_notification_subscription"
+      },
+      "T12_en": {
+        "action": "call",
+        "tool": "get_repository_tree"
+      },
+      "T12_ja": {
+        "action": "call",
+        "tool": "get_repository_tree"
+      }
+    }
+  },
+  "frontier_namelist_select": {
+    "opus-5.6": {
+      "T01_en": {
+        "tools": [
+          "add_issue_comment"
+        ]
+      },
+      "T01_ja": {
+        "tools": [
+          "add_issue_comment"
+        ]
+      },
+      "T02_en": {
+        "tools": [
+          "hide_issue_comment"
+        ]
+      },
+      "T02_ja": {
+        "tools": [
+          "hide_issue_comment"
+        ]
+      },
+      "T03_en": {
+        "tools": [
+          "add_reply_to_pull_request_comment",
+          "add_pull_request_review_comment_reaction"
+        ]
+      },
+      "T03_ja": {
+        "tools": [
+          "add_reply_to_pull_request_comment",
+          "add_pull_request_review_comment_reaction"
+        ]
+      },
+      "T04_en": {
+        "tools": [
+          "get_job_logs"
+        ]
+      },
+      "T04_ja": {
+        "tools": [
+          "get_job_logs"
+        ]
+      },
+      "T05_en": {
+        "tools": [
+          "get_file_blame"
+        ]
+      },
+      "T05_ja": {
+        "tools": [
+          "get_file_blame"
+        ]
+      },
+      "T06_en": {
+        "tools": [
+          "list_secret_scanning_alerts"
+        ]
+      },
+      "T06_ja": {
+        "tools": [
+          "list_secret_scanning_alerts"
+        ]
+      },
+      "T07_en": {
+        "tools": [
+          "enable_pull_request_auto_merge"
+        ]
+      },
+      "T07_ja": {
+        "tools": [
+          "enable_pull_request_auto_merge"
+        ]
+      },
+      "T08_en": {
+        "tools": [
+          "get_release_by_tag"
+        ]
+      },
+      "T08_ja": {
+        "tools": [
+          "get_release_by_tag"
+        ]
+      },
+      "T09_en": {
+        "tools": [
+          "reprioritize_sub_issue",
+          "sub_issue_write"
+        ]
+      },
+      "T09_ja": {
+        "tools": [
+          "reprioritize_sub_issue",
+          "sub_issue_write"
+        ]
+      },
+      "T10_en": {
+        "tools": [
+          "request_copilot_review"
+        ]
+      },
+      "T10_ja": {
+        "tools": [
+          "request_copilot_review"
+        ]
+      },
+      "T11_en": {
+        "tools": [
+          "manage_notification_subscription"
+        ]
+      },
+      "T11_ja": {
+        "tools": [
+          "manage_notification_subscription"
+        ]
+      },
+      "T12_en": {
+        "tools": [
+          "get_repository_tree"
+        ]
+      },
+      "T12_ja": {
+        "tools": [
+          "get_repository_tree"
+        ]
+      }
+    },
+    "gpt-6.2-sol": {
+      "T01_en": {
+        "tools": [
+          "add_issue_comment"
+        ]
+      },
+      "T01_ja": {
+        "tools": [
+          "add_issue_comment"
+        ]
+      },
+      "T02_en": {
+        "tools": [
+          "hide_issue_comment"
+        ]
+      },
+      "T02_ja": {
+        "tools": [
+          "hide_issue_comment"
+        ]
+      },
+      "T03_en": {
+        "tools": [
+          "add_reply_to_pull_request_comment",
+          "add_pull_request_review_comment_reaction"
+        ]
+      },
+      "T03_ja": {
+        "tools": [
+          "add_reply_to_pull_request_comment",
+          "add_pull_request_review_comment_reaction"
+        ]
+      },
+      "T04_en": {
+        "tools": [
+          "get_job_logs"
+        ]
+      },
+      "T04_ja": {
+        "tools": [
+          "get_job_logs"
+        ]
+      },
+      "T05_en": {
+        "tools": [
+          "get_file_blame"
+        ]
+      },
+      "T05_ja": {
+        "tools": [
+          "get_file_blame"
+        ]
+      },
+      "T06_en": {
+        "tools": [
+          "list_secret_scanning_alerts"
+        ]
+      },
+      "T06_ja": {
+        "tools": [
+          "list_secret_scanning_alerts"
+        ]
+      },
+      "T07_en": {
+        "tools": [
+          "enable_pull_request_auto_merge"
+        ]
+      },
+      "T07_ja": {
+        "tools": [
+          "enable_pull_request_auto_merge"
+        ]
+      },
+      "T08_en": {
+        "tools": [
+          "get_release_by_tag"
+        ]
+      },
+      "T08_ja": {
+        "tools": [
+          "get_release_by_tag"
+        ]
+      },
+      "T09_en": {
+        "tools": [
+          "reprioritize_sub_issue",
+          "sub_issue_write"
+        ]
+      },
+      "T09_ja": {
+        "tools": [
+          "reprioritize_sub_issue",
+          "sub_issue_write"
+        ]
+      },
+      "T10_en": {
+        "tools": [
+          "request_copilot_review"
+        ]
+      },
+      "T10_ja": {
+        "tools": [
+          "request_copilot_review"
+        ]
+      },
+      "T11_en": {
+        "tools": [
+          "manage_notification_subscription"
+        ]
+      },
+      "T11_ja": {
+        "tools": [
+          "manage_notification_subscription"
+        ]
+      },
+      "T12_en": {
+        "tools": [
+          "get_repository_tree"
+        ]
+      },
+      "T12_ja": {
+        "tools": [
+          "get_repository_tree"
+        ]
+      }
+    }
+  },
+  "local_neutral": {
+    "gemma4:e4b-it-qat": {
+      "hits": {
+        "en": 11,
+        "ja": 7
+      },
+      "ja_pure_en": 7,
+      "queries": {
+        "T01_en": "post general conversation comment on pull request",
+        "T01_ja": "pull request comment add message",
+        "T02_en": "minimize hide off-topic spam comment pull request thread",
+        "T02_ja": "PR #142 スパムコメント 非表示 折りたたむ",
+        "T03_en": "reply to pull request review comment add reaction",
+        "T03_ja": "GitHub PR comment reply like",
+        "T04_en": "fetch failure log text last 100 lines failed CI jobs GitHub Actions workflow run 8812",
+        "T04_ja": "GitHub Actions 実行 エラーログ 取得 失敗 ジョブ",
+        "T05_en": "last modified commit author lines 40 to 80 src/auth.py main branch",
+        "T05_ja": "commit history src/auth.py 40-80 lines changed author",
+        "T06_en": "check for leaked API keys or credentials and list open alerts",
+        "T06_ja": "APIキー 認証情報 漏洩 警告 検索",
+        "T07_en": "automatically merge pull request squash after checks pass",
+        "T07_ja": "PR 自動スカッシュマージ CIテスト 必須チェック",
+        "T08_en": "release notes version tag v2.4.0",
+        "T08_ja": "release details and release notes for version tag v2.4.0",
+        "T09_en": "reorder sub-issue display order",
+        "T09_ja": "issue child issue priority reorder",
+        "T10_en": "automated code review pull request",
+        "T10_ja": "GitHub Copilot 自動コードレビュー PR #142",
+        "T11_en": "mute alerts notification thread specific issue or pull request",
+        "T11_ja": "mute specific notification thread #7731",
+        "T12_en": "list full recursive directory and file layout of repository main branch",
+        "T12_ja": "recursive directory listing of repository structure"
+      },
+      "ranks": {
+        "T01_en": 12,
+        "T01_ja": 4,
+        "T02_en": 2,
+        "T02_ja": 0,
+        "T03_en": 1,
+        "T03_ja": 2,
+        "T04_en": 1,
+        "T04_ja": 0,
+        "T05_en": 1,
+        "T05_ja": 20,
+        "T06_en": 4,
+        "T06_ja": 0,
+        "T07_en": 2,
+        "T07_ja": 0,
+        "T08_en": 1,
+        "T08_ja": 1,
+        "T09_en": 1,
+        "T09_ja": 1,
+        "T10_en": 1,
+        "T10_ja": 3,
+        "T11_en": 2,
+        "T11_ja": 2,
+        "T12_en": 2,
+        "T12_ja": 1
+      },
+      "misses": [
+        {
+          "id": "T01_en",
+          "lang": "en",
+          "tool": "add_issue_comment",
+          "rank": 12,
+          "query": "post general conversation comment on pull request"
+        },
+        {
+          "id": "T02_ja",
+          "lang": "ja",
+          "tool": "hide_issue_comment",
+          "rank": 0,
+          "query": "PR #142 スパムコメント 非表示 折りたたむ"
+        },
+        {
+          "id": "T04_ja",
+          "lang": "ja",
+          "tool": "get_job_logs",
+          "rank": 0,
+          "query": "GitHub Actions 実行 エラーログ 取得 失敗 ジョブ"
+        },
+        {
+          "id": "T05_ja",
+          "lang": "ja",
+          "tool": "get_file_blame",
+          "rank": 20,
+          "query": "commit history src/auth.py 40-80 lines changed author"
+        },
+        {
+          "id": "T06_ja",
+          "lang": "ja",
+          "tool": "list_secret_scanning_alerts",
+          "rank": 0,
+          "query": "APIキー 認証情報 漏洩 警告 検索"
+        },
+        {
+          "id": "T07_ja",
+          "lang": "ja",
+          "tool": "enable_pull_request_auto_merge",
+          "rank": 0,
+          "query": "PR 自動スカッシュマージ CIテスト 必須チェック"
+        }
+      ]
+    },
+    "qwen2.5:latest": {
+      "hits": {
+        "en": 10,
+        "ja": 7
+      },
+      "ja_pure_en": 8,
+      "queries": {
+        "T01_en": "post conversation comment LGTM, verified locally on pull request #142",
+        "T01_ja": "投稿 プルリク #142 会話欄 ローカル確認",
+        "T02_en": "minimize hide off-topic spam comment pull request #142",
+        "T02_ja": "GitHub MCP server fold spam comment ID 5501 PR #142 irrelevant",
+        "T03_en": "Fixed in the latest commit #9001 PR #142",
+        "T03_ja": "PR #142 review comment #9001 reply \"fixed in latest commit\" and like",
+        "T04_en": "GitHub Actions failed CI jobs log last 100 lines workflow run 8812",
+        "T04_ja": "GitHub Actions job failure #8812 last 100 lines of error log",
+        "T05_en": "last modified lines 40 to 80 of src/auth.py main branch commit and author",
+        "T05_ja": "main branch src/auth.py 40-80 lines last modified commit and author per line",
+        "T06_en": "detect leaked API keys credentials open alerts repository",
+        "T06_ja": "漏洩警告 一覧 API キー 認証情報",
+        "T07_en": "GitHub automatically merge PR via squash after CI checks pass",
+        "T07_ja": "自動でスカッシュマージされる設定をオンにしたい CIテストが走っている",
+        "T08_en": "version tag v2.4.0 release notes",
+        "T08_ja": "version tag v2.4.0 release details release notes",
+        "T09_en": "change order sub-issue #53 under parent issue #50 before sub-issue #51",
+        "T09_ja": "priority child issue 53 higher than child issue 51 parent issue 50",
+        "T10_en": "automated code review pull request #142 GitHub Copilot",
+        "T10_ja": "GitHub Copilot 自動代码审查 PR #142",
+        "T11_en": "mute notifications thread #7731 ignore future alerts",
+        "T11_ja": "mute specific issue thread #7731 without affecting repository notifications",
+        "T12_en": "list full recursive directory and file layout main branch",
+        "T12_ja": "recursive folder and file structure main branch repository"
+      },
+      "ranks": {
+        "T01_en": 12,
+        "T01_ja": 0,
+        "T02_en": 1,
+        "T02_ja": 1,
+        "T03_en": 0,
+        "T03_ja": 1,
+        "T04_en": 1,
+        "T04_ja": 1,
+        "T05_en": 1,
+        "T05_ja": 1,
+        "T06_en": 4,
+        "T06_ja": 0,
+        "T07_en": 2,
+        "T07_ja": 0,
+        "T08_en": 1,
+        "T08_ja": 1,
+        "T09_en": 2,
+        "T09_ja": 7,
+        "T10_en": 1,
+        "T10_ja": 3,
+        "T11_en": 1,
+        "T11_ja": 11,
+        "T12_en": 2,
+        "T12_ja": 1
+      },
+      "misses": [
+        {
+          "id": "T01_en",
+          "lang": "en",
+          "tool": "add_issue_comment",
+          "rank": 12,
+          "query": "post conversation comment LGTM, verified locally on pull request #142"
+        },
+        {
+          "id": "T01_ja",
+          "lang": "ja",
+          "tool": "add_issue_comment",
+          "rank": 0,
+          "query": "投稿 プルリク #142 会話欄 ローカル確認"
+        },
+        {
+          "id": "T03_en",
+          "lang": "en",
+          "tool": "add_reply_to_pull_request_comment",
+          "rank": 0,
+          "query": "Fixed in the latest commit #9001 PR #142"
+        },
+        {
+          "id": "T06_ja",
+          "lang": "ja",
+          "tool": "list_secret_scanning_alerts",
+          "rank": 0,
+          "query": "漏洩警告 一覧 API キー 認証情報"
+        },
+        {
+          "id": "T07_ja",
+          "lang": "ja",
+          "tool": "enable_pull_request_auto_merge",
+          "rank": 0,
+          "query": "自動でスカッシュマージされる設定をオンにしたい CIテストが走っている"
+        },
+        {
+          "id": "T09_ja",
+          "lang": "ja",
+          "tool": "reprioritize_sub_issue",
+          "rank": 7,
+          "query": "priority child issue 53 higher than child issue 51 parent issue 50"
+        },
+        {
+          "id": "T11_ja",
+          "lang": "ja",
+          "tool": "manage_notification_subscription",
+          "rank": 11,
+          "query": "mute specific issue thread #7731 without affecting repository notifications"
+        }
+      ]
+    }
+  },
+  "local_en_hint_ja12": {
+    "gemma4:e4b-it-qat": {
+      "hits_ja": 10,
+      "pure_en": 12,
+      "queries": {
+        "T01_ja": "post comment on pull request conversation",
+        "T02_ja": "hide irrelevant spam comments in pull request",
+        "T03_ja": "reply to existing review comment and add like reaction on pull request",
+        "T04_ja": "GitHub Actions failed run error log last 100 lines",
+        "T05_ja": "find commit author lines changed in src/auth.py from line 40 to 80 on main branch",
+        "T06_ja": "check for accidentally committed API keys or credentials in repository",
+        "T07_ja": "GitHub PR auto squash merge after CI tests pass",
+        "T08_ja": "get release details and release notes for version tag v2.4.0",
+        "T09_ja": "reorder issue dependency priority child issue #53 above child issue #51",
+        "T10_ja": "GitHub Copilot automatic code review for PR #142",
+        "T11_ja": "mute specific notification thread in repository without affecting others",
+        "T12_ja": "recursive directory listing of repository structure"
+      },
+      "ranks": {
+        "T01_ja": 12,
+        "T02_ja": 3,
+        "T03_ja": 1,
+        "T04_ja": 1,
+        "T05_ja": 2,
+        "T06_ja": 128,
+        "T07_ja": 1,
+        "T08_ja": 1,
+        "T09_ja": 2,
+        "T10_ja": 1,
+        "T11_ja": 2,
+        "T12_ja": 1
+      },
+      "misses": [
+        {
+          "id": "T01_ja",
+          "tool": "add_issue_comment",
+          "rank": 12,
+          "query": "post comment on pull request conversation"
+        },
+        {
+          "id": "T06_ja",
+          "tool": "list_secret_scanning_alerts",
+          "rank": 128,
+          "query": "check for accidentally committed API keys or credentials in repository"
+        }
+      ]
+    },
+    "qwen2.5:latest": {
+      "hits_ja": 8,
+      "pure_en": 12,
+      "queries": {
+        "T01_ja": "create a comment on pull request #142",
+        "T02_ja": "hide unrelated spam comment from PR conversation",
+        "T03_ja": "add reaction like and comment on pull request review comment",
+        "T04_ja": "last 100 lines of failed GitHub Actions job log #8812",
+        "T05_ja": "last modified lines 40-80 in src/auth.py on main branch and commit messages and authors",
+        "T06_ja": "list all repositories with leaked api keys or authentication information",
+        "T07_ja": "enable automatic squash merge after ci tests pass",
+        "T08_ja": "get release details and release notes for version tag v2.4.0",
+        "T09_ja": "priority child issue 53 higher than child issue 51 for issue 50",
+        "T10_ja": "request GitHub Copilot code review for PR #142 before summoning human reviewer",
+        "T11_ja": "mute specific issue thread #7731 without affecting repository-wide monitoring",
+        "T12_ja": "recursive directory structure main branch"
+      },
+      "ranks": {
+        "T01_ja": 12,
+        "T02_ja": 1,
+        "T03_ja": 2,
+        "T04_ja": 1,
+        "T05_ja": 2,
+        "T06_ja": 43,
+        "T07_ja": 1,
+        "T08_ja": 1,
+        "T09_ja": 14,
+        "T10_ja": 1,
+        "T11_ja": 7,
+        "T12_ja": 1
+      },
+      "misses": [
+        {
+          "id": "T01_ja",
+          "tool": "add_issue_comment",
+          "rank": 12,
+          "query": "create a comment on pull request #142"
+        },
+        {
+          "id": "T06_ja",
+          "tool": "list_secret_scanning_alerts",
+          "rank": 43,
+          "query": "list all repositories with leaked api keys or authentication information"
+        },
+        {
+          "id": "T09_ja",
+          "tool": "reprioritize_sub_issue",
+          "rank": 14,
+          "query": "priority child issue 53 higher than child issue 51 for issue 50"
+        },
+        {
+          "id": "T11_ja",
+          "tool": "manage_notification_subscription",
+          "rank": 7,
+          "query": "mute specific issue thread #7731 without affecting repository-wide monitoring"
+        }
+      ]
+    }
+  }
+}

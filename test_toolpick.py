@@ -158,6 +158,84 @@ class TestSearchRegression(unittest.TestCase):
             with self.assertRaises(ValueError):
                 toolpick.load_tasks(p)
 
+    def test_index_includes_parameter_descriptions_without_name_doubling(self):
+        tools = [
+            {
+                "name": "fetch_record",
+                "description": "Fetch a record.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {"q": {"type": "string", "description": "Filter by invoice checksum"}},
+                },
+            },
+            {"name": "list_records", "description": "List all records."},
+        ]
+        idx_text = toolpick.tool_index_text(tools[0])
+        self.assertEqual(toolpick.tokenize(idx_text).count("fetch"), 2)  # once from name, once from description
+        idx = toolpick.BM25Index(tools)
+        res = idx.search("invoice checksum", top_k=2)
+        self.assertEqual([t["name"] for t, _ in res], ["fetch_record"])
+
+    def test_compare_replays_recorded_agent_queries_and_flags_regression(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            before = [
+                {"name": "add_issue_comment", "description": "Add a comment to an issue or pull request."},
+                {"name": "add_pr_review", "description": "Add a review comment to a pull request."},
+            ]
+            after = [
+                {
+                    "name": "add_issue_comment",
+                    "description": "Add a comment to an issue or pull request. "
+                    + " ".join(["extra"] * 40),
+                },
+                before[1],
+            ]
+            (d / "before.json").write_text(json.dumps({"tools": before}), encoding="utf-8")
+            (d / "after.json").write_text(json.dumps({"tools": after}), encoding="utf-8")
+            (d / "tasks.json").write_text(json.dumps([
+                {"id": "Q1", "lang": "ja", "expected_tool": "add_issue_comment", "prompt": "PRにコメントして"},
+            ]), encoding="utf-8")
+            (d / "queries.json").write_text(json.dumps({"queries": {"m1": {"Q1": "add comment pull request"}}}), encoding="utf-8")
+            res = subprocess.run(
+                [sys.executable, "-I", "-X", "utf8", str(Path(toolpick.__file__)), "compare",
+                 "--before", str(d / "before.json"), "--after", str(d / "after.json"),
+                 "--tasks", str(d / "tasks.json"), "--queries", str(d / "queries.json"),
+                 "--queries-model", "m1", "--top-k", "1"],
+                capture_output=True, text=True, check=False,
+            )
+        self.assertEqual(res.returncode, 2, res.stderr)
+        self.assertIn("1/1 -> 0/1", res.stdout)
+        self.assertIn("recorded queries (m1)", res.stdout)
+
+    def test_compare_with_query_model_uses_generated_query(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(
+            toolpick, "generate_agent_query", return_value="send email message"
+        ) as m_gen:
+            d = Path(tmp)
+            (d / "b.json").write_text(json.dumps({"tools": self.BEFORE}), encoding="utf-8")
+            (d / "t.tsv").write_text("send_mail\tメールを送って\n", encoding="utf-8")
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                toolpick.cmd_compare(argparse.Namespace(
+                    before=str(d / "b.json"), after=str(d / "b.json"), rewrites="",
+                    tasks=str(d / "t.tsv"), queries="", queries_model="",
+                    query_model="fake-model", english_hint=True,
+                    mode="bm25", embed_model="", top_k=1, max_lost=0,
+                ))
+            m_gen.assert_called_once_with("fake-model", "メールを送って", english_hint=True)
+            self.assertIn("1/1 -> 1/1", buf.getvalue())
+
+    def test_agent_measurement_datasets_integrity(self):
+        a24 = json.loads(toolpick.DEFAULT_AGENT_24.read_text(encoding="utf-8"))
+        a192 = json.loads(toolpick.DEFAULT_AGENT_192.read_text(encoding="utf-8"))
+        self.assertEqual(len(a24["frontier_queries"]["opus-5.6"]), 24)
+        self.assertEqual(len(a24["frontier_queries"]["gpt-6.2-sol"]), 24)
+        self.assertEqual(len(a192["queries"]["opus-5.6"]), 192)
+        self.assertEqual(len(a192["queries"]["gpt-6.2-sol"]), 192)
+        self.assertEqual(a192["bm25_summary"]["opus-5.6"]["totals"]["official"], 183)
+        self.assertEqual(a192["bm25_summary"]["opus-5.6"]["totals"]["en_ja"], 182)
+
 
 if __name__ == "__main__":
     unittest.main()

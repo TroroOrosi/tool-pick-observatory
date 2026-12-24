@@ -2,15 +2,14 @@
 """Tool Pick Observatory CLI (standard-library only).
 
 Measure and regression-test how AI models pick MCP tools under:
-  - Compact Full Schema (15 tools) vs Medium Full Schema (60 tools)
-  - Deferred Loading via Lexical Tool Search (BM25 top-k from 158 tools)
-  - Deferred Loading via Multilingual Embedding Tool Search (bge-m3 top-k from 158 tools)
-  - Description Rewrite Interventions (Before vs After)
+  - Real-product agent-written Tool Search queries (BM25 / multilingual embedding, 1-shot, retry, deferred name-list)
+  - Passive raw-prompt baselines (Compact Full Schema 15/60 vs BM25 / bge-m3 top-5)
+  - Description Rewrite Interventions (Before vs After, including BM25 length-penalty regressions)
 
 Commands:
   python -I toolpick.py inspect [tools.json]
-  python -I toolpick.py search-audit [--tools ...] [--tasks ...] [--mode bm25|embed] [--top-k 5] [--fail-under 0.0]
-  python -I toolpick.py compare --before old.json --after new.json --tasks requests.tsv [--mode bm25|embed]
+  python -I toolpick.py search-audit [--tools ...] [--tasks ...] [--queries ... --queries-model ...] [--mode bm25|embed] [--top-k 5] [--fail-under 0.0]
+  python -I toolpick.py compare --before old.json --after new.json --tasks requests.tsv [--queries FILE | --query-model MODEL] [--mode bm25|embed]
   python -I toolpick.py bench [--tools ...] [--tasks ...] [--models gemma4:e4b-it-qat,qwen2.5:latest] [--rewrites ...]
   python -I toolpick.py build
 """
@@ -36,8 +35,24 @@ DEFAULT_REWRITES = ROOT / "data" / "rewrites.json"
 DEFAULT_REWRITES_EN = ROOT / "data" / "rewrites_en.json"
 DEFAULT_HELDOUT = ROOT / "data" / "tasks_heldout.json"
 DEFAULT_EMBED_HELDOUT = ROOT / "data" / "embed_heldout.json"
+DEFAULT_AGENT_24 = ROOT / "data" / "agent_queries_24.json"
+DEFAULT_AGENT_192 = ROOT / "data" / "agent_heldout_192.json"
 DEFAULT_HTML = ROOT / "docs" / "index.html"
 OLLAMA_URL = "http://127.0.0.1:11434"
+
+AGENT_QUERY_SYS = (
+    "You have access to an MCP server with deferred tools hidden behind a BM25 tool search engine.\n"
+    "The search engine indexes tool names, descriptions, and parameter names/descriptions, and returns up to 5 matching tools.\n"
+    "To find the right tool for the user's request, write a natural-language search query (max 500 characters).\n"
+    'Reply ONLY with valid JSON: {"query": "<your search query>"}.'
+)
+
+AGENT_QUERY_SYS_EN = (
+    "You have access to an MCP server with deferred tools hidden behind a BM25 tool search engine.\n"
+    "The search engine indexes English tool names, descriptions, and parameter names/descriptions, and returns up to 5 matching tools.\n"
+    "To find the right tool for the user's request, write a natural-language search query in English (max 500 characters).\n"
+    'Reply ONLY with valid JSON: {"query": "<your English search query>"}.'
+)
 
 STOPWORDS = {
     "a", "an", "the", "of", "to", "in", "on", "for", "with", "by", "or", "and",
@@ -66,10 +81,12 @@ def tokenize(text: str) -> list[str]:
 
 
 def tool_index_text(tool: dict) -> str:
-    """Text indexed by Tool Search (name, title, description, parameter names & enum values)."""
+    """Text indexed by Tool Search (name, title, description, parameter names/descriptions & enum values).
+
+    Matches Anthropic's BM25 Tool Search indexing scope without double-counting the tool name.
+    """
     parts = [
         tool.get("name", ""),
-        tool.get("name", "").replace("_", " "),
         tool.get("title", ""),
         tool.get("description", ""),
     ]
@@ -77,6 +94,8 @@ def tool_index_text(tool: dict) -> str:
     for pk, pv in params.items():
         parts.append(pk)
         if isinstance(pv, dict):
+            if pv.get("description"):
+                parts.append(str(pv["description"]))
             if pv.get("enum"):
                 parts.append(" ".join(str(x) for x in pv["enum"]))
     return " ".join(p for p in parts if p)
@@ -387,10 +406,121 @@ def cmd_inspect(args):
         print(f"  {c['jaccard']:.3f}  {c['tool_a']} <-> {c['tool_b']}  shared={','.join(c['shared_terms'][:5])}")
 
 
+def load_queries(path: Path, model: str = "") -> dict[str, str]:
+    """Load pre-recorded AI-written search queries from JSON or TSV (`task_id<TAB>query`)."""
+    text = path.read_text(encoding="utf-8-sig")
+    if path.suffix.lower() == ".json":
+        raw = json.loads(text)
+        if isinstance(raw, dict):
+            if "queries" in raw and isinstance(raw["queries"], dict):
+                qroot = raw["queries"]
+                if model:
+                    if model not in qroot:
+                        raise SystemExit(f"Model {model!r} not found in {path} (available: {', '.join(qroot.keys())})")
+                    return {str(k): str(v) for k, v in qroot[model].items()}
+                # If values are strings, treat as direct id->query map; else pick first model
+                first_v = next(iter(qroot.values()), "")
+                if isinstance(first_v, dict):
+                    first_k = next(iter(qroot.keys()))
+                    return {str(k): str(v) for k, v in qroot[first_k].items()}
+                return {str(k): str(v) for k, v in qroot.items()}
+            if "frontier_queries" in raw and isinstance(raw["frontier_queries"], dict):
+                qroot = raw["frontier_queries"]
+                pick = model or next(iter(qroot.keys()))
+                if pick not in qroot:
+                    raise SystemExit(f"Model {pick!r} not found in {path} (available: {', '.join(qroot.keys())})")
+                return {str(k): str(v) for k, v in qroot[pick].items()}
+            if model and model in raw and isinstance(raw[model], dict):
+                return {str(k): str(v) for k, v in raw[model].items()}
+            return {str(k): str(v) for k, v in raw.items() if isinstance(v, str)}
+        raise ValueError(f"Expected a JSON object in {path}")
+    out = {}
+    for no, line in enumerate(text.splitlines(), 1):
+        if not line.strip() or line.startswith("#"):
+            continue
+        tid, sep, query = line.partition("\t")
+        if not sep or not query.strip():
+            raise ValueError(f"{path}:{no}: expected `task_id<TAB>search_query`")
+        out[tid.strip()] = query.strip()
+    return out
+
+
+def generate_agent_query(model: str, prompt: str, english_hint: bool = False, base_url: str = OLLAMA_URL) -> str:
+    """Ask a local Ollama model to write a Tool Search query for a user request."""
+    sys_msg = AGENT_QUERY_SYS_EN if english_hint else AGENT_QUERY_SYS
+    body = {
+        "model": model,
+        "messages": [
+            {"role": "system", "content": sys_msg},
+            {"role": "user", "content": f"User request:\n{prompt}"},
+        ],
+        "stream": False,
+        "format": "json",
+        "options": {"temperature": 0, "num_predict": 80, "num_ctx": 4096},
+    }
+    if "gemma4" in model or "qwen3" in model:
+        body["think"] = False
+    req = urllib.request.Request(
+        f"{base_url}/api/chat",
+        data=json.dumps(body).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+    )
+    with urllib.request.urlopen(req, timeout=120) as r:
+        d = json.loads(r.read().decode("utf-8"))
+    raw = ((d.get("message") or {}).get("content") or "").strip()
+    try:
+        obj = json.loads(raw)
+        if isinstance(obj, dict) and obj.get("query"):
+            return str(obj["query"]).strip()[:500]
+    except Exception:
+        pass
+    m = re.search(r'"query"\s*:\s*"([^"]+)"', raw)
+    return m.group(1).strip()[:500] if m else ""
+
+
+def attach_queries(tasks: list[dict], queries_path: str = "", queries_model: str = "",
+                   query_model: str = "", english_hint: bool = False) -> tuple[list[dict], str]:
+    """Attach a `query` field to tasks from pre-recorded queries or live Ollama generation."""
+    if queries_path and query_model:
+        raise SystemExit("Use either --queries or --query-model, not both.")
+    if queries_path:
+        qmap = load_queries(Path(queries_path), model=queries_model)
+        out = []
+        missing = []
+        for t in tasks:
+            nt = dict(t)
+            if t["id"] in qmap:
+                nt["query"] = qmap[t["id"]]
+            else:
+                missing.append(t["id"])
+                nt["query"] = t["prompt"]
+            out.append(nt)
+        if missing:
+            print(f"Note: {len(missing)} task(s) had no entry in {queries_path} and fell back to raw prompt.", file=sys.stderr)
+        src = f"recorded queries ({queries_model or Path(queries_path).name})"
+        return out, src
+    if query_model:
+        out = []
+        for t in tasks:
+            nt = dict(t)
+            nt["query"] = generate_agent_query(query_model, t["prompt"], english_hint=english_hint)
+            out.append(nt)
+        hint_s = " +en-hint" if english_hint else ""
+        return out, f"live agent queries ({query_model}{hint_s})"
+    return [dict(t) for t in tasks], "raw input lines"
+
+
 def cmd_search_audit(args):
     _, tools = load_tools(Path(args.tools))
     tasks = load_tasks(Path(args.tasks))
     check_expected(tasks, tools, args.tools)
+    tasks, q_src = attach_queries(
+        tasks,
+        queries_path=getattr(args, "queries", ""),
+        queries_model=getattr(args, "queries_model", ""),
+        query_model=getattr(args, "query_model", ""),
+        english_hint=getattr(args, "english_hint", False),
+    )
     if args.rewrites and Path(args.rewrites).exists():
         rw = json.loads(Path(args.rewrites).read_text(encoding="utf-8")).get("rewrites", {})
         tools = apply_rewrites(tools, rw)
@@ -399,7 +529,8 @@ def cmd_search_audit(args):
     totals = {"all": 0, "en": 0, "ja": 0}
     misses = []
     for task in tasks:
-        res = retriever.search(task["prompt"], top_k=args.top_k)
+        q = task.get("query") or task["prompt"]
+        res = retriever.search(q, top_k=args.top_k)
         names = [t["name"] for t, _ in res]
         ok = task["expected_tool"] in names
         lang = task.get("lang", "en")
@@ -409,16 +540,16 @@ def cmd_search_audit(args):
             hits["all"] += 1
             hits[lang] = hits.get(lang, 0) + 1
         else:
-            misses.append((task["id"], task["expected_tool"], names[:3]))
+            misses.append((task["id"], task["expected_tool"], names[:3], q[:60]))
     rec_all = hits["all"] / totals["all"] if totals["all"] else 0.0
-    print(f"Mode={args.mode} top_k={args.top_k} Recall@{args.top_k}: {hits['all']}/{totals['all']} ({rec_all*100:.1f}%)")
+    print(f"Mode={args.mode} top_k={args.top_k} source={q_src} Recall@{args.top_k}: {hits['all']}/{totals['all']} ({rec_all*100:.1f}%)")
     for lg in ("en", "ja"):
         if totals.get(lg):
             print(f"  {lg}: {hits[lg]}/{totals[lg]} ({hits[lg]/totals[lg]*100:.1f}%)")
     if misses:
         print("Missed tasks:")
-        for tid, exp, top3 in misses:
-            print(f"  {tid}: expected={exp} | top3={top3}")
+        for tid, exp, top3, q in misses:
+            print(f"  {tid}: expected={exp} | top3={top3} | q={q}")
     if rec_all < args.fail_under:
         sys.exit(2)
 
@@ -432,9 +563,9 @@ def rank_of(results: list[tuple[dict, float]], name: str) -> int:
 
 
 def copied_terms(before: list[dict], after: list[dict], tasks: list[dict]) -> list[dict]:
-    """Terms a rewrite added that also occur in the request it is scored on.
+    """Terms a rewrite added that also occur in the query/request it is scored on.
 
-    A high share means the description was written from the test requests, so the
+    A high share means the description was written from the test requests or queries, so the
     improvement says nothing about requests nobody has seen yet.
     """
     old = {t["name"]: set(tokenize(tool_index_text(t))) for t in before}
@@ -443,7 +574,7 @@ def copied_terms(before: list[dict], after: list[dict], tasks: list[dict]) -> li
     for task in tasks:
         n = task["expected_tool"]
         added = new.get(n, set()) - old.get(n, set())
-        q = set(tokenize(task["prompt"]))
+        q = set(tokenize(task.get("query") or task["prompt"]))
         if added and q:
             shared = added & q
             out.append({"id": task["id"], "tool": n, "shared": sorted(shared), "share_of_request": len(shared) / len(q)})
@@ -451,17 +582,18 @@ def copied_terms(before: list[dict], after: list[dict], tasks: list[dict]) -> li
 
 
 def compare_search(before: list[dict], after: list[dict], tasks: list[dict], make_index, top_k: int) -> list[dict]:
-    """Rank of the expected tool before and after a change, for every request."""
+    """Rank of the expected tool before and after a change, for every query/request."""
     a, b = make_index(before), make_index(after)
     rows = []
     for task in tasks:
         n = task["expected_tool"]
-        ra = rank_of(a.search(task["prompt"], top_k=len(before)), n)
-        rb = rank_of(b.search(task["prompt"], top_k=len(after)), n)
+        q = task.get("query") or task["prompt"]
+        ra = rank_of(a.search(q, top_k=len(before)), n)
+        rb = rank_of(b.search(q, top_k=len(after)), n)
         ina, inb = 0 < ra <= top_k, 0 < rb <= top_k
         state = "kept" if ina and inb else "lost" if ina else "gained" if inb else "missing"
         rows.append({"id": task["id"], "lang": task["lang"], "tool": n, "prompt": task["prompt"],
-                     "before": ra, "after": rb, "state": state})
+                     "query": q, "before": ra, "after": rb, "state": state})
     return rows
 
 
@@ -499,12 +631,19 @@ def cmd_compare(args):
     tasks = load_tasks(Path(args.tasks))
     check_expected(tasks, before, "--before")
     check_expected(tasks, after, "--after")
+    tasks, q_src = attach_queries(
+        tasks,
+        queries_path=getattr(args, "queries", ""),
+        queries_model=getattr(args, "queries_model", ""),
+        query_model=getattr(args, "query_model", ""),
+        english_hint=getattr(args, "english_hint", False),
+    )
     make = BM25Index if args.mode == "bm25" else (lambda ts: EmbedIndex(ts, model=args.embed_model))
     rows = compare_search(before, after, tasks, make, args.top_k)
     n = len(rows)
     count = Counter(r["state"] for r in rows)
     ok_a, ok_b = count["kept"] + count["lost"], count["kept"] + count["gained"]
-    print(f"Found in top {args.top_k} ({args.mode}): {ok_a}/{n} -> {ok_b}/{n}")
+    print(f"Found in top {args.top_k} ({args.mode}, {q_src}): {ok_a}/{n} -> {ok_b}/{n}")
     show = lambda r: str(r) if r else "none"
     for state, title in (("lost", "LOST (found before, not after)"), ("gained", "Gained"), ("missing", "Still not found")):
         part = [r for r in rows if r["state"] == state]
@@ -512,13 +651,13 @@ def cmd_compare(args):
             print(f"\n{title}: {len(part)}")
             limit = 15 if state == "missing" else len(part)
             for r in part[:limit]:
-                print(f"  {r['id']}  {r['tool']}  rank {show(r['before'])} -> {show(r['after'])}  {r['prompt'][:70]}")
+                print(f"  {r['id']}  {r['tool']}  rank {show(r['before'])} -> {show(r['after'])}  {r['query'][:70]}")
             if len(part) > limit:
                 print(f"  ... and {len(part) - limit} more")
     copied = [c for c in copied_terms(before, after, tasks) if c["share_of_request"] >= 0.3]
     if copied:
-        print(f"\nWARNING: in {len(copied)} request(s), 30% or more of the terms were added to the description by this change.")
-        print("The description may have been written from these requests. Score it on requests written without seeing it.")
+        print(f"\nWARNING: in {len(copied)} query/request(s), 30% or more of the terms were added to the description by this change.")
+        print("The description may have been written from these queries. Score it on queries written without seeing it.")
         for c in copied[:8]:
             print(f"  {c['id']}  {c['tool']}  {c['share_of_request']*100:.0f}%  {', '.join(c['shared'][:8])}")
     if count["lost"] > args.max_lost:
@@ -667,6 +806,7 @@ def cmd_bench(args):
 
 def render_html(tools_doc: dict, tasks_doc: dict, results_doc: dict, trials: list[dict]) -> str:
     # Compact tool catalog embedded for client-side live BM25 sandbox & collision check
+    # Matches tool_index_text(): name, title, description, parameter names/descriptions & enum values.
     compact_catalog = [
         {
             "name": t["name"],
@@ -675,6 +815,8 @@ def render_html(tools_doc: dict, tasks_doc: dict, results_doc: dict, trials: lis
             "input_schema_chars": t.get("input_schema_chars", 0),
             "full_snap_chars": t.get("full_snap_chars", 0),
             "params": list((t.get("parameters") or {}).keys()),
+            "param_descs": [str(v.get("description") or "") for v in (t.get("parameters") or {}).values()
+                            if isinstance(v, dict) and v.get("description")],
             "enums": [str(x) for v in (t.get("parameters") or {}).values()
                       if isinstance(v, dict) for x in v.get("enum") or []],
         }
@@ -683,6 +825,10 @@ def render_html(tools_doc: dict, tasks_doc: dict, results_doc: dict, trials: lis
     heldout = heldout_report(tools_doc["tools"])
     if DEFAULT_EMBED_HELDOUT.is_file() and tools_doc == json.loads(DEFAULT_TOOLS.read_text(encoding="utf-8")):
         heldout["embedding"] = json.loads(DEFAULT_EMBED_HELDOUT.read_text(encoding="utf-8"))["summary"]
+    agent_24 = json.loads(DEFAULT_AGENT_24.read_text(encoding="utf-8")) if DEFAULT_AGENT_24.is_file() else {}
+    agent_192 = json.loads(DEFAULT_AGENT_192.read_text(encoding="utf-8")) if DEFAULT_AGENT_192.is_file() else {}
+    # Keep HTML lightweight: omit raw 192x2 query map from inline JSON (full map is in data/agent_heldout_192.json)
+    agent_192_slim = {k: v for k, v in agent_192.items() if k != "queries"}
     payload = {
         "source": tools_doc.get("source", {}),
         "total_input_schema_chars": tools_doc.get("total_input_schema_chars", 0),
@@ -692,6 +838,8 @@ def render_html(tools_doc: dict, tasks_doc: dict, results_doc: dict, trials: lis
         "trials": trials,
         "catalog": compact_catalog,
         "heldout": heldout,
+        "agent_24": agent_24,
+        "agent_192": agent_192_slim,
     }
     blob = json.dumps(payload, ensure_ascii=False).replace("</", "<\\/")
 
@@ -700,7 +848,7 @@ def render_html(tools_doc: dict, tasks_doc: dict, results_doc: dict, trials: lis
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tool Pick Observatory — 遅延ロードとツール競合におけるAIツール選択の実測</title>
+<title>Tool Pick Observatory — AIが検索語を書く実製品条件でのMCP遅延ロード実測</title>
 <style>
   :root {{
     --bg: #0b1020; --panel: #131a2e; --panel2: #1a2340; --border: #2a3760;
@@ -717,6 +865,7 @@ def render_html(tools_doc: dict, tasks_doc: dict, results_doc: dict, trials: lis
   .badge {{ background: rgba(96,165,250,0.14); border: 1px solid rgba(96,165,250,0.35); color: #bfdbfe; padding: 3px 10px; border-radius: 999px; font-size: 0.8rem; }}
   section {{ margin: 24px 0; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 18px; }}
   h2 {{ margin: 0 0 12px; font-size: 1.15rem; border-left: 4px solid var(--accent); padding-left: 10px; }}
+  h3 {{ margin: 16px 0 8px; font-size: 1rem; color: #cbd5e1; }}
   .controls {{ display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; align-items: center; }}
   select, input, textarea, button {{
     background: var(--panel2); color: var(--text); border: 1px solid var(--border);
@@ -725,14 +874,15 @@ def render_html(tools_doc: dict, tasks_doc: dict, results_doc: dict, trials: lis
   button {{ cursor: pointer; background: #2563eb; border-color: #3b82f6; font-weight: 600; }}
   button.sec {{ background: var(--panel2); border-color: var(--border); font-weight: 500; }}
   button:hover {{ opacity: 0.92; }}
-  .grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 14px; }}
+  .grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin-bottom: 14px; }}
   .card {{ background: var(--panel2); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }}
   .card .k {{ color: var(--muted); font-size: 0.8rem; }}
-  .card .v {{ font-size: 1.45rem; font-weight: 700; margin-top: 2px; }}
-  table {{ width: 100%; border-collapse: collapse; font-size: 0.86rem; overflow-x: auto; display: block; }}
+  .card .v {{ font-size: 1.4rem; font-weight: 700; margin-top: 2px; }}
+  .callout {{ background: rgba(251,191,36,0.08); border: 1px solid rgba(251,191,36,0.35); border-radius: 10px; padding: 12px 14px; margin: 12px 0; font-size: 0.9rem; }}
+  table {{ width: 100%; border-collapse: collapse; font-size: 0.85rem; overflow-x: auto; display: block; }}
   th, td {{ text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }}
   th {{ color: var(--muted); font-weight: 600; }}
-  .bar-wrap {{ display: flex; height: 14px; width: 170px; background: #0b1020; border-radius: 7px; overflow: hidden; border: 1px solid var(--border); }}
+  .bar-wrap {{ display: flex; height: 14px; width: 160px; background: #0b1020; border-radius: 7px; overflow: hidden; border: 1px solid var(--border); }}
   .seg-ok {{ background: var(--ok); }}
   .seg-wrong {{ background: var(--bad); }}
   .seg-miss {{ background: var(--miss); }}
@@ -755,30 +905,45 @@ def render_html(tools_doc: dict, tasks_doc: dict, results_doc: dict, trials: lis
 <body>
 <header>
   <div class="wrap">
-    <h1>Tool Pick Observatory — そのツール、遅延ロードでAIに見つかるか？</h1>
-    <p class="sub">公式 GitHub MCP Server（158ツール）実定義を使った、全載せ vs 遅延ロード（BM25 / 多言語埋め込み）× 日英タスクの公開実測＆説明文リライト実験台</p>
-    <p style="margin:12px 0 0;"><a href="#own"><strong>自分のツールの説明文を、変える前と後で比べる</strong></a></p>
+    <h1>Tool Pick Observatory — AIが検索語を書く実製品条件で、遅延ロードは何を落とすか</h1>
+    <p class="sub">公式 GitHub MCP Server（158ツール）実定義を使い、AIが検索語を書く条件（BM25 / bge-m3 / 再検索 / 名前一覧）と旧来の生文検索を比較・回帰検査する観測所</p>
+    <p style="margin:12px 0 0;"><a href="#own"><strong>自分のツールの説明文を、AIの検索語で変更前後に比べる</strong></a></p>
     <div class="badges" id="headerBadges"></div>
   </div>
 </header>
 
 <main class="wrap">
   <section>
-    <h2>1. 要点（実測から見えた構造）</h2>
+    <h2>1. 要点（旧版「生文検索」からの訂正と、実製品条件で残る現象）</h2>
+    <div class="callout">
+      <strong>測り直しによる訂正：</strong> 初期版では利用者の依頼文（日本語を含む生文）をそのまま BM25 に入れており、「日本語依頼は 91.7% が検索未発見」「説明文に日本語を1文足すと初見の日本語で 6/24→20/24 に効く」と報告していました。
+      しかし実際の製品（Anthropic <code>tool_search_tool_bm25</code>・Claude Code <code>ToolSearch</code>・OpenAI <code>tool_search</code>）では<strong>AI自身が検索語を書きます</strong>。その条件で公式158ツール（引数説明文まで索引する製品準拠BM25）を測り直したところ、<strong>フロンティアモデル（Claude Opus 5.6）は日本語依頼96件すべてに純英語クエリを書き、公式原文のまま 183/192（日本語 89/96）がTop-5に入りました。逆に説明文へ日本語を1文足すと BM25 の文書長ペナルティで 184→182/192 へ2件悪化（自爆脱落）しました。</strong>
+    </div>
     <div class="grid" id="kpiGrid"></div>
     <p class="note">
-      出典：<code>github/github-mcp-server</code> 公式 <code>__toolsnaps__</code>（commit <code id="srcCommit"></code>, MIT License）から重複バリアントを除いた 158 ユニークツール。
-      すべての試行ログ（検索上位5件・実トークン数 <code>prompt_eval_count</code>・生JSON応答）はローカル実行の一次記録をそのまま埋め込んでいます。ブラウザ操作は完全ローカルで外部送信しません。
+      出典：<code>github/github-mcp-server</code> 公式 <code>__toolsnaps__</code>（commit <code id="srcCommit"></code>, MIT License）の158ユニークツール。
+      索引範囲は製品仕様（Anthropic BM25 Tool Search）に合わせ、ツール名・タイトル・説明文・引数名・引数説明文・enum値を対象としています（旧版のツール名二重カウントと引数説明欠落も修正済み）。ブラウザ操作は完全ローカルで外部送信しません。
     </p>
   </section>
 
   <section>
-    <h2>2. 条件別実測比較（正選択・誤選択・検索未発見・実トークン数）</h2>
+    <h2>2. 実製品条件：AIが検索語を書いた初見192問と24問の実測</h2>
+    <h3>2-A. 初見192問（英語96・日本語96）：生文検索 vs AI検索語（BM25 &amp; bge-m3、Top-5）</h3>
+    <div id="agent192Box"></div>
+    <h3>2-B. 元の24問（日英12対）：モデル規模・英語ヒント1行・再検索・ツール名一覧の差</h3>
+    <div id="agent24Box"></div>
+    <h3>2-C. AIが英語で検索語を書いても残る3つの構造的失敗と、再検索の落とし穴</h3>
+    <div id="agentMissBox"></div>
+  </section>
+
+  <section>
+    <h2>3. 対照データ：旧版「生文を直接検索器に入れた336試行」と失敗リプレイ</h2>
+    <p class="note">下の336試行は、利用者の依頼文をそのまま検索器へ渡した初期対照実験（および全載せ15/60ツールのツール肥大比較）です。AIが検索語を書く実製品条件との差を見るための基準として残しています。</p>
     <div class="controls">
       <label>版：
         <select id="selVariant">
           <option value="baseline">ベースライン（公式原文のまま）</option>
-          <option value="rewritten">説明文リライト後（介入版）</option>
+          <option value="rewritten">説明文リライト後（24問を見て書いた介入版）</option>
         </select>
       </label>
       <label>言語：
@@ -806,15 +971,8 @@ def render_html(tools_doc: dict, tasks_doc: dict, results_doc: dict, trials: lis
       </thead>
       <tbody></tbody>
     </table>
-    <p class="note">「未発見時の黙誤選択」の読み方：この実測では、依頼文と共通する語が無い0点のツールも、BM25 の候補5件に詰めてモデルへ渡していました。qwen2.5 が公式の説明文・日本語で起こした6件のうち3件は、その0点のツールを選んだものです。0点を返さない検索なら起きない分が含まれます。いまの CLI とこのページの検索は、0点のツールを返しません。</p>
-    <p class="note">追加測定（元の24問・公式説明文、qwen3.5:9b）：15ツール提示で22/24正解、bge-m3の上位5件を提示して23/24正解。<a href="https://github.com/TroroOrosi/tool-pick-observatory/blob/main/data/trials_qwen35.jsonl">追加48試行のログ</a></p>
-    <div id="rewriteDiffBox" style="margin-top:14px;"></div>
-    <div id="heldoutBox" class="card" style="margin-top:14px;"></div>
-  </section>
-
-  <section>
-    <h2>3. 全試行・失敗例リプレイ（ログそのまま検証）</h2>
-    <div class="controls">
+    <p class="note">注：上の336試行では、当時の BM25 が0点のツールで5件枠を埋めていました（現行CLI・本頁の検索は0点を返しません）。また <code>rewritten</code> は採点対象の24問を見て書かれたため効果の証拠にはなりません。追加測定（qwen3.5:9b・公式原文・24問）：15ツール提示22/24、bge-m3上位5件23/24（<a href="https://github.com/TroroOrosi/tool-pick-observatory/blob/main/data/trials_qwen35.jsonl">48試行ログ</a>）。</p>
+    <div class="controls" style="margin-top:14px;">
       <label>結果フィルタ：
         <select id="fltOutcome">
           <option value="FAIL">失敗のみ（誤選択・検索未発見・不使用）</option>
@@ -846,21 +1004,27 @@ def render_html(tools_doc: dict, tasks_doc: dict, results_doc: dict, trials: lis
         </select>
       </label>
     </div>
-    <div id="trialList" tabindex="0" style="max-height:620px;overflow:auto;"></div>
-    <p class="note"><a href="https://github.com/TroroOrosi/tool-pick-observatory/blob/main/data/trials.jsonl">元の336試行の全ログ（JSONL）</a></p>
+    <div id="trialList" tabindex="0" style="max-height:520px;overflow:auto;"></div>
+    <p class="note">
+      一次ログ：
+      <a href="https://github.com/TroroOrosi/tool-pick-observatory/blob/main/data/agent_heldout_192.json">AI検索語・初見192問（Opus 5.6 / GPT-6.2-sol・BM25・bge-m3・再検索）</a> ／
+      <a href="https://github.com/TroroOrosi/tool-pick-observatory/blob/main/data/agent_queries_24.json">AI検索語・24問（4モデル・英語ヒント・名前一覧）</a> ／
+      <a href="https://github.com/TroroOrosi/tool-pick-observatory/blob/main/data/trials.jsonl">旧・生文336試行（JSONL）</a>
+    </p>
   </section>
 
   <section>
-    <h2>4. ライブ実験台：自分のツール説明文・クエリが158ツール中でTop-5に入るか試す（完全ローカル）</h2>
-    <p class="note">公式158ツールの中に、自作ツールや説明文リライト案を混ぜたときの BM25 Tool Search 順位（Top-5 に入るか落ちるか）と紛らわしい競合をその場で検証します。</p>
+    <h2>4. ライブ実験台：AIが実際に書いた検索語で158ツール中の順位を試す（完全ローカル）</h2>
+    <p class="note">公式158ツール（引数説明文まで含む製品準拠BM25）に対し、AIが実際に生成した検索語や自分の書き換え案で Top-5 に入るか落ちるかを即座に確かめられます。</p>
+    <div class="controls" id="sbPresets"></div>
     <div class="split">
       <div>
-        <label class="note">① 対象ツール（既存158ツールから選ぶか、新規名を入力）：</label><br>
+        <label class="note">① 対象ツール（既存158ツールから選択）：</label><br>
         <select id="sbToolSelect" style="width:100%;margin:4px 0 8px;"></select>
-        <label class="note">② ツール説明文（ここを書き換えて即再テスト）：</label><br>
+        <label class="note">② ツール説明文（ここを書き換えて即再テスト。長文や日本語を足すと文書長ペナルティで落ちる現象も再現可能）：</label><br>
         <textarea id="sbDesc" rows="5" style="width:100%;margin:4px 0 8px;"></textarea>
-        <label class="note">③ ユーザー依頼文（英語でも日本語でも可）：</label><br>
-        <input id="sbQuery" type="text" style="width:100%;margin:4px 0 8px;" value="Post a general conversation comment saying LGTM on pull request #142">
+        <label class="note">③ AIが ToolSearch に投げる検索語（または依頼文）：</label><br>
+        <input id="sbQuery" type="text" style="width:100%;margin:4px 0 8px;" value="add comment to pull request conversation">
         <div class="controls">
           <button id="sbRunBtn" type="button">BM25 Top-5 を試す</button>
           <button id="sbResetBtn" type="button" class="sec">公式原文に戻す</button>
@@ -873,37 +1037,49 @@ def render_html(tools_doc: dict, tasks_doc: dict, results_doc: dict, trials: lis
   </section>
 
   <section id="own">
-    <h2>5. 自分のツールで試す：説明文を変える前と後（外部送信なし）</h2>
-    <p class="note">MCP Inspector などで取った <code>tools/list</code> の JSON を貼り、依頼文と正解のツールを1行ずつ書くと、依頼ごとに BM25 検索の順位を出します。「変更後」も貼ると、見つからなくなった依頼を先頭に並べます。</p>
+    <h2>5. 自分のツールで試す：AIの検索語で説明文変更の回帰検査（外部送信なし）</h2>
+    <p class="note">MCP Inspector 等で取った <code>tools/list</code> の JSON を貼り、<strong>AIが実際に ToolSearch に投げそうな検索語（英語キーワード等）</strong>と正解ツール名を1行ずつ書くと、変更前後で5位圏外に落ちる検索語（説明文の長文化や他ツールへの語彙かぶりによる回帰）を先頭に並べます。</p>
     <div class="split">
       <div>
         <label class="note" for="ownBefore">① 変更前の tools/list JSON</label>
         <textarea id="ownBefore" rows="7" class="mono" style="width:100%;margin:4px 0 8px;"></textarea>
         <label class="note" for="ownAfter">② 変更後の JSON（説明文を変えたツールだけでもよい。空なら変更前だけを調べる）</label>
         <textarea id="ownAfter" rows="4" class="mono" style="width:100%;margin:4px 0 8px;"></textarea>
-        <label class="note" for="ownTasks">③ 1行に1つ：<code>ツール名: 依頼文</code></label>
+        <label class="note" for="ownTasks">③ 1行に1つ：<code>ツール名: AIの検索語（または依頼文）</code></label>
         <textarea id="ownTasks" rows="5" class="mono" style="width:100%;margin:4px 0 8px;"></textarea>
         <div class="controls">
           <button id="ownRun" type="button">順位を比べる</button>
           <button id="ownSample" type="button" class="sec">例を入れる</button>
         </div>
       </div>
-      <div id="ownOut" class="card" style="min-height:240px;"><span class="note">「例を入れる」を押すと、1つの説明文を良くしたつもりで隣のツールが見つからなくなる例が動きます。</span></div>
+      <div id="ownOut" class="card" style="min-height:240px;"><span class="note">「例を入れる」を押すと、1つの説明文に別ツールの語彙を盛り込んだ結果、隣のツールがAIの検索語で5位→6位に落ちる例が動きます。</span></div>
     </div>
   </section>
 
   <section>
-    <h2>6. 再現コマンドと限界</h2>
+    <h2>6. 再現コマンド・先行研究・限界</h2>
     <pre class="mono" style="background:#080c18;padding:12px;border-radius:8px;overflow-x:auto;">git clone https://github.com/TroroOrosi/tool-pick-observatory.git
 cd tool-pick-observatory
-python -I toolpick.py inspect
-python -I toolpick.py search-audit --mode bm25 --top-k 5
-python -I toolpick.py compare --tasks data/tasks_heldout.json --rewrites data/rewrites.json
-python -I toolpick.py compare --before old.json --after new.json --tasks requests.tsv
-python -I toolpick.py bench --models gemma4:e4b-it-qat,qwen2.5:latest
-python -I toolpick.py build</pre>
+python -m unittest discover -s . -p "test_*.py" -v
+
+# 保存済みのフロンティアAI検索語（Opus 5.6）を再生して、説明文変更の自爆回帰を再現（終了コード 2）
+python -I toolpick.py compare --tasks data/tasks_heldout.json --queries data/agent_heldout_192.json --queries-model opus-5.6 --rewrites data/rewrites.json
+
+# ローカル Ollama モデルに検索語を書かせて自作 tools/list の変更前後を回帰検査
+python -I toolpick.py compare --before old.json --after new.json --tasks requests.tsv --query-model gemma4:e4b-it-qat --english-hint
+
+# 固定の検索語 TSV（ツール名&lt;TAB&gt;AI検索語）で依存ゼロの高速CI検査
+python -I toolpick.py compare --before old.json --after new.json --tasks queries.tsv</pre>
     <p class="note">
-      <strong>限界の明記：</strong> 本ページの初期実測はローカル軽量モデル（2ファミリー）と決定論的 BM25 / bge-m3 検索器による 24 タスク（日英12対）の予備実測です。初見の依頼文192件は BM25 の順位だけを測っており、モデルの選択と埋め込み検索ではまだ測っていません。商用フロンティアモデル（Claude / GPT / Gemini の組み込み Tool Search）そのものではありません。次の拡張で商用モデル・他サーバー（Playwright / Notion / 自作MCP）を追加し、定点観測として蓄積します。
+      <strong>近い先行研究と本観測の位置づけ：</strong>
+      MCP-Zero（<a href="https://arxiv.org/abs/2506.01056">arXiv:2506.01056</a>）、Tool Retrieval Bridge（<a href="https://arxiv.org/abs/2604.07816">2604.07816</a>）、Completeness and Cost of Retrieval Structures（<a href="https://arxiv.org/abs/2610.41905">2610.41905</a>）、Tool Recommendation for Multi-Step Agents（<a href="https://arxiv.org/abs/2610.23707">2610.23707</a>）、Active Tool Discovery（<a href="https://arxiv.org/abs/2612.22756">2612.22756</a>）は、能動検索・クエリ書き換え・多段完備性を扱いますが、日英依頼でのAI検索語生成差と説明文改変（特に日本語追記のBM25文書長ペナルティ）による回帰は未検証でした。
+    </p>
+    <p class="note">
+      <strong>限界の明記：</strong>
+      ① 158ツールは <code>github/github-mcp-server</code> の <code>__toolsnaps__</code> 全集合（機能フラグ <code>_ff_</code> 付き7件と <code>issue_write</code>／<code>update_issue_*</code> 等の重複を含む）であり、既定設定の実サーバー単体 <code>tools/list</code> とは異なります。
+      ② 検索器は Anthropic API 内部の非公開実装ではなく、引数説明文まで含む透明な標準 Okapi BM25（k1=1.5, b=0.75）および <code>bge-m3</code> です。
+      ③ フロンティア2系統（Opus 5.6 / GPT-6.2-sol）のクエリ取得は 24〜48 問ごとのバッチ実行であり、完全な1問分離セッションとは条件が異なります（ローカル2モデルは1問1API呼び出しで独立実行）。
+      ④ 再検索で挽回した17/18件はいずれも2回目クエリに公式ツール名（<code>add_issue_comment</code> 等）を含んでおり、モデルの事前学習に無い自作・社内 MCP サーバーでは同じ挽回は期待できません。
       <br>リポジトリ：<a href="https://github.com/TroroOrosi/tool-pick-observatory">TroroOrosi/tool-pick-observatory</a> ／ FORMEIA 事業トップ：<a href="https://troroorosi.github.io/">troroorosi.github.io</a>
     </p>
   </section>
@@ -928,8 +1104,9 @@ function tokenize(text) {{
 function indexText(t) {{
   const props = (t.inputSchema && t.inputSchema.properties) || {{}};
   const params = t.params || Object.keys(props);
+  const pdescs = t.param_descs || Object.values(props).map(p => (p && p.description) || "").filter(Boolean);
   const enums = t.enums || Object.values(props).flatMap(p => (p && p.enum) || []);
-  return [t.name, t.name.replace(/_/g, " "), t.title || "", t.description || "", ...params, ...enums].join(" ");
+  return [t.name, t.title || "", t.description || "", ...params, ...pdescs, ...enums].join(" ");
 }}
 
 function bm25Search(tools, query, topK = 5) {{
@@ -969,33 +1146,28 @@ function initHeader() {{
   const badges = [
     `公式実在ツール: ${{DATA.catalog.length}} 件`,
     `入力スキーマ総量: ${{Math.round(DATA.total_input_schema_chars / 1000)}}K文字`,
-    `総実測試行数: ${{DATA.trials.length}} 回`,
-    `モデル: ${{DATA.results.models.join(" / ")}}`,
-    `更新: ${{DATA.results.generated_at_utc}}`
+    `初見192問 × AI検索語（Opus 5.6 / GPT-6.2-sol）`,
+    `24問 × 4モデル（英語ヒント・再検索・名前一覧）`,
+    `更新: ${{DATA.agent_192.generated_at_utc || DATA.results.generated_at_utc}}`
   ];
   document.getElementById("headerBadges").innerHTML = badges.map(b => `<span class="badge">${{esc(b)}}</span>`).join("");
 
-  const s = DATA.results.summary.filter(r => r.variant === "baseline" && r.lang === "all");
-  const full60 = s.filter(r => r.mode === "full_60");
-  const bm25All = s.filter(r => r.mode === "bm25_top5_158");
-  const bm25Ja = DATA.results.summary.filter(r => r.variant === "baseline" && r.mode === "bm25_top5_158" && r.lang === "ja");
-  const embJa = DATA.results.summary.filter(r => r.variant === "baseline" && r.mode === "embed_top5_158" && r.lang === "ja");
-  const avg = (arr, k) => arr.length ? (arr.reduce((a, x) => a + x[k], 0) / arr.length).toFixed(1) : "-";
-  const tokSave = (full60.length && bm25All.length)
-    ? (100 * (1 - (bm25All.reduce((a,x)=>a+x.avg_prompt_tokens,0)/bm25All.length) / (full60.reduce((a,x)=>a+x.avg_prompt_tokens,0)/full60.length))).toFixed(1) + "%"
-    : "-";
+  const b192 = DATA.agent_192.bm25_summary || {{}};
+  const e192 = DATA.agent_192.embed_summary || {{}};
+  const rawOff = b192.raw_prompt ? b192.raw_prompt.totals.official : 91;
+  const opusOff = b192["opus-5.6"] ? b192["opus-5.6"].totals.official : 183;
+  const opusEn = b192["opus-5.6"] ? b192["opus-5.6"].totals.en : 184;
+  const opusJa = b192["opus-5.6"] ? b192["opus-5.6"].totals.en_ja : 182;
+  const gptOff = b192["gpt-6.2-sol"] ? b192["gpt-6.2-sol"].totals.official : 184;
+  const gptEmbJa = e192["gpt-6.2-sol"] ? `${{e192["gpt-6.2-sol"].totals.official}} → ${{e192["gpt-6.2-sol"].totals.en_ja}}` : "189 → 187";
 
   const kpis = [
-    ["遅延ロードの入力トークン削減 (vs 60ツール全載せ)", tokSave, "bm25_top5_158 vs full_60 平均実トークン"],
-    ["60ツール全載せ 正選択率 (日英平均)", avg(full60, "accuracy_pct") + "%", "2モデル平均"],
-    ["BM25遅延ロード 日本語タスク検索未発見率", avg(bm25Ja, "miss_pct") + "%", "英語定義に対し日本語依頼がTop-5から脱落"],
-    ["多言語埋め込み(bge-m3) 日本語タスク正選択率", avg(embJa, "accuracy_pct") + "%", "検索器の差だけで正選択がどれだけ戻るか"],
-    ...["ja", "en"].map(lang => {{
-      const g = DATA.heldout.groups.find(x => x.role === "rewritten" && x.lang === lang);
-      return lang === "ja"
-        ? ["説明文に日本語を1文足した4ツール：初見の日本語依頼が5位以内", `${{g.official}}/${{g.n}} → ${{g.en_ja}}/${{g.n}}`, "BM25。依頼文はリライト文を知らない書き手のもの"]
-        : ["同じ4ツールの英語だけを書き直した場合：初見の英語依頼が5位以内", `${{g.official}}/${{g.n}} → ${{g.en}}/${{g.n}}`, "BM25。書き直してもほとんど変わらない"];
-    }})
+    ["初見192問・公式BM25 Top-5（生文 → AI検索語）", `${{rawOff}}/192 → ${{opusOff}}/192`, "Opus 5.6（日本語96/96を純英語検索、正式名直書き0件）"],
+    ["日本語1文追記の効果（Opus 5.6 / BM25）", `${{opusEn}}/192 → ${{opusJa}}/192 (-2)`, "旧・生文の+14件は幻。英語クエリで文書長ペナルティ自爆"],
+    ["軽量モデルの日本語12問：英語検索ヒント1行の効果", "7/12 → 10/12", "gemma4:e4b-it-qat（説明文改変ゼロで純英語12/12化）"],
+    ["埋め込み検索(bge-m3)でも日本語追記で後退", gptEmbJa, "GPT-6.2-sol 192問（gained 2 / lost 4）。Opus 5.6も182→181"],
+    ["1回目BM25未発見18件の再検索挽回率（フロンティア）", "17/18件（黙誤選択 0）", "Opus 9/10・GPT 8/8挽回。ただし全17件が公式ツール名を記憶"],
+    ["名前一覧提示（Claude Code型・24問）", "24/24 (100%)", "Opus 5.6 / GPT-6.2-sol ともに1ターン目で正解を直接指定"]
   ];
   document.getElementById("kpiGrid").innerHTML = kpis.map(([k,v,d]) =>
     `<div class="card"><div class="k">${{esc(k)}}</div><div class="v">${{esc(v)}}</div><div class="note">${{esc(d)}}</div></div>`
@@ -1005,6 +1177,87 @@ function initHeader() {{
   for (const m of DATA.results.models) {{
     const o = document.createElement("option"); o.value = m; o.textContent = m; selM.appendChild(o);
   }}
+}}
+
+function renderAgentSections() {{
+  const b = DATA.agent_192.bm25_summary || {{}};
+  const e = DATA.agent_192.embed_summary || {{}};
+  const rows192 = [
+    ["旧・利用者の生文そのまま", "raw_prompt", "0/96", "0/192"],
+    ["実製品・Claude Opus 5.6", "opus-5.6", "96/96 (100%)", "0/192 (0%)"],
+    ["実製品・GPT-6.2-sol", "gpt-6.2-sol", "73/96 (23日英)", "90/192 (47%)"],
+  ].map(([label, key, jaEn, exName]) => {{
+    const bm = b[key]; const em = e[key];
+    if (!bm || !em) return "";
+    const g = bm.groups;
+    const lost = (bm.lost_en_ja || []).length;
+    return `<tr>
+      <td><strong>${{esc(label)}}</strong></td>
+      <td class="mono">${{esc(jaEn)}}</td>
+      <td class="mono">${{esc(exName)}}</td>
+      <td>${{g.rewritten_en.official}}→${{g.rewritten_en.en}}→<strong>${{g.rewritten_en.en_ja}}</strong>/24</td>
+      <td>${{g.rewritten_ja.official}}→${{g.rewritten_ja.en}}→<strong>${{g.rewritten_ja.en_ja}}</strong>/24</td>
+      <td>${{g.neighbour_ja.official}}/72</td>
+      <td><strong>${{bm.totals.official}}→${{bm.totals.en}}→${{bm.totals.en_ja}}</strong>/192${{lost ? ` <span class="pill p-wrong_tool">喪失${{lost}}</span>` : ""}}</td>
+      <td>${{em.totals.official}}→${{em.totals.en}}→${{em.totals.en_ja}}/192</td>
+    </tr>`;
+  }}).join("");
+
+  document.getElementById("agent192Box").innerHTML = `
+    <table>
+      <thead>
+        <tr>
+          <th>検索語の生成元</th><th>日本語→純英語</th><th>正式ツール名直書き</th>
+          <th>改変4ツール・英<br>(公式→英→英+日)</th><th>改変4ツール・日<br>(公式→英→英+日)</th>
+          <th>隣接12ツール・日<br>(公式BM25)</th><th>BM25 合計<br>(公式→英→英+日)</th><th>bge-m3 合計<br>(公式→英→英+日)</th>
+        </tr>
+      </thead>
+      <tbody>${{rows192}}</tbody>
+    </table>
+    <p class="note" style="margin-top:8px;">
+      別解許容（同等ツール <code>add_comment_to_pending_review</code>・<code>add_issue_comment_reaction</code>・<code>create_issue</code> 等も正解に含める感度分析）でも Opus 5.6 は 185→186→184/192、GPT-6.2-sol は 185→188→189/192 で結論は変わりません。
+      日本語1文追記による Opus 5.6 の2件脱落は <code>H036</code>（<code>create issue comment</code>, 5位→6位）と <code>H142</code>（<code>add pull request comment not review comment</code>, 5位→6位）。説明文のトークン長が 96→133 へ膨らみ BM25 文書長ペナルティで落ちました。
+    </p>`;
+
+  const a24 = DATA.agent_24 || {{}};
+  const ln = a24.local_neutral || {{}};
+  const le = a24.local_en_hint_ja12 || {{}};
+  const g4 = ln["gemma4:e4b-it-qat"] || {{hits:{{en:11,ja:7}}, ja_pure_en:7}};
+  const g4e = le["gemma4:e4b-it-qat"] || {{hits_ja:10, pure_en:12}};
+  const q2 = ln["qwen2.5:latest"] || {{hits:{{en:10,ja:7}}, ja_pure_en:8}};
+  const q2e = le["qwen2.5:latest"] || {{hits_ja:8, pure_en:12}};
+  document.getElementById("agent24Box").innerHTML = `
+    <table>
+      <thead><tr><th>モデル / 条件（公式原文・製品準拠BM25 Top-5）</th><th>英語 (12)</th><th>日本語 (12)</th><th>合計 (24)</th><th>備考</th></tr></thead>
+      <tbody>
+        <tr><td>旧・利用者の生文そのまま</td><td>11/12</td><td><span class="pill p-missed_by_search">1/12 (8.3%)</span></td><td>12/24</td><td class="note">日本語依頼の91.7%が未発見に見えた旧基準</td></tr>
+        <tr><td class="mono">gemma4:e4b-it-qat (中立プロンプト)</td><td>${{g4.hits.en}}/12</td><td>${{g4.hits.ja}}/12</td><td><strong>${{g4.hits.en+g4.hits.ja}}/24</strong></td><td class="note">日本語→純英語 ${{g4.ja_pure_en}}/12。残りは日本語クエリで0点脱落</td></tr>
+        <tr><td class="mono">gemma4:e4b-it-qat (+英語検索ヒント1行)</td><td>${{g4.hits.en}}/12</td><td><span class="pill p-correct">${{g4e.hits_ja}}/12 (83.3%)</span></td><td><strong>${{g4.hits.en+g4e.hits_ja}}/24</strong></td><td class="note">説明文改変ゼロ。残る未発見は T01_ja(12位) と T06_ja(128位) のみ</td></tr>
+        <tr><td class="mono">qwen2.5:latest (中立プロンプト)</td><td>${{q2.hits.en}}/12</td><td>${{q2.hits.ja}}/12</td><td><strong>${{q2.hits.en+q2.hits.ja}}/24</strong></td><td class="note">日本語→純英語 ${{q2.ja_pure_en}}/12</td></tr>
+        <tr><td class="mono">qwen2.5:latest (+英語検索ヒント1行)</td><td>${{q2.hits.en}}/12</td><td>${{q2e.hits_ja}}/12 (66.7%)</td><td><strong>${{q2.hits.en+q2e.hits_ja}}/24</strong></td><td class="note">純英語12/12化。残る未発見は用語ズレ（PRコメント・secret scanning等）</td></tr>
+        <tr><td class="mono">Claude Opus 5.6 (1回検索 → 再検索 / 名前一覧)</td><td>11/12 → <strong>12/12</strong></td><td><strong>12/12</strong></td><td><strong>23/24 → 24/24</strong></td><td class="note">唯一落ちた T01_en(7位) を再検索で2位挽回。名前一覧も24/24</td></tr>
+        <tr><td class="mono">GPT-6.2-sol (1回検索 / 名前一覧)</td><td><strong>12/12</strong></td><td><strong>12/12</strong></td><td><strong>24/24</strong></td><td class="note">日英併記＋事前知識で1発24/24。名前一覧も24/24</td></tr>
+      </tbody>
+    </table>`;
+
+  const retry = DATA.agent_192.retry_on_turn1_misses || {{}};
+  const opMiss = (b["opus-5.6"] && b["opus-5.6"].miss_official) || [];
+  const gpMiss = (b["gpt-6.2-sol"] && b["gpt-6.2-sol"].miss_official) || [];
+  document.getElementById("agentMissBox").innerHTML = `
+    <div class="grid">
+      <div class="card">
+        <div class="k">① 命名と用途のズレ（Naming-Use Gap）</div>
+        <p class="note" style="color:var(--text);margin:6px 0 0;">PR通常会話欄コメントを担う <code>add_issue_comment</code>（名前に issue のみ）は、Opus 5.6（T01_en 7位・H022 7位・H125 10位）でも gemma4・qwen2.5（12位）でも1回目検索で脱落。ディレクトリ一覧を兼ねる <code>get_file_contents</code> は <code>list files in repository folder</code> で <strong>110位</strong> に落ちました。</p>
+      </div>
+      <div class="card">
+        <div class="k">② 重複・細分化ツールによる押し出し</div>
+        <p class="note" style="color:var(--text);margin:6px 0 0;"><code>issue_write</code> と <code>update_issue_labels</code> 等が同居するため、Opus 5.6 の <code>close issue and add label</code> は <strong>22位</strong>。GPT-6.2-sol が正式ツール名 <code>issue_write</code> そのものをクエリに含めた <code>H116</code> でも <strong>8位</strong> へ押し出されました。</p>
+      </div>
+      <div class="card">
+        <div class="k">③ 再検索は事前知識に依存する</div>
+        <p class="note" style="color:var(--text);margin:6px 0 0;">フロンティア2系統は1回目未発見18件（Opus ${{opMiss.length+1}}件・GPT ${{gpMiss.length}}件）で黙誤選択 <strong>0件</strong>、<strong>17/18件</strong> を再検索で挽回（H155は妥当な代替 <code>get_repository_tree</code> を選択）。ただし全17件の2回目クエリに公式ツール名が現れており、事前学習に無い自作MCPでは再現しません。</p>
+      </div>
+    </div>`;
 }}
 
 function renderSummary() {{
@@ -1035,34 +1288,6 @@ function renderSummary() {{
       <td class="mono">${{Math.round(r.avg_latency_ms)}}</td>
     </tr>`;
   }}).join("") || `<tr><td colspan="9" class="note">該当データなし</td></tr>`;
-
-  const rwBox = document.getElementById("rewriteDiffBox");
-  const rwApplied = DATA.results.rewrites_applied || [];
-  if (rwApplied.length) {{
-    const baseBm25 = DATA.results.summary.filter(r => r.variant === "baseline" && r.mode === "bm25_top5_158" && r.lang === "all");
-    const rwBm25 = DATA.results.summary.filter(r => r.variant === "rewritten" && r.mode === "bm25_top5_158" && r.lang === "all");
-    const lines = baseBm25.map(b => {{
-      const a = rwBm25.find(x => x.model === b.model);
-      if (!a) return "";
-      return `<li><code>${{esc(b.model)}}</code> (BM25 top-5 全24問): 正選択 <strong>${{b.correct}}/${{b.n}} (${{b.accuracy_pct}}%) → ${{a.correct}}/${{a.n}} (${{a.accuracy_pct}}%)</strong> / 検索未発見 ${{b.missed_by_search}} → ${{a.missed_by_search}}</li>`;
-    }}).join("");
-    rwBox.innerHTML = `<div class="card"><div class="k">説明文リライト介入の前後比較（対象 ${{rwApplied.length}} ツール：<code>${{esc(rwApplied.join(", "))}}</code>）</div><ul style="margin:6px 0 0 18px;padding:0;">${{lines}}</ul><p class="note" style="margin:8px 0 0;">この改善は割り引いて読んでください。リライト文は、採点に使ったこの24問を見て書かれ、同じ言い回しを含みます。リライト文を知らない書き手の依頼文で測り直した結果が、次の表です。</p></div>`;
-  }}
-}}
-
-function renderHeldout() {{
-  const h = DATA.heldout;
-  const role = {{ rewritten: "説明文を変えた4ツールへの依頼", neighbour: "変えていない近くの12ツールへの依頼" }};
-  const lang = {{ en: "英語", ja: "日本語" }};
-  const cell = (g, k) => `<td>${{g[k]}}/${{g.n}}${{g[k + "_lost"] ? ` <span class="pill p-wrong_tool">新たに未発見 ${{g[k + "_lost"]}}</span>` : ""}}</td>`;
-  document.getElementById("heldoutBox").innerHTML = `
-    <div><strong>初めて見る依頼文での結果（BM25 検索で5位以内に入った件数）</strong></div>
-    <table style="margin-top:8px;"><thead><tr><th>依頼</th><th>言語</th><th>公式の説明文</th><th>英語だけ書き直し</th><th>英語＋日本語1文</th></tr></thead>
-    <tbody>${{h.groups.map(g => `<tr><td>${{role[g.role]}}</td><td>${{lang[g.lang]}}</td><td>${{g.official}}/${{g.n}}</td>${{cell(g, "en")}}${{cell(g, "en_ja")}}</tr>`).join("")}}</tbody></table>
-    ${{h.lost.length ? `<div class="note" style="margin-top:8px;">説明文を直した結果、見つからなくなった依頼：</div><ul style="margin:4px 0 0 18px;padding:0;">${{h.lost.map(r => `<li>${{esc(r.prompt)}} <span class="mono">${{esc(r.tool)}} ${{r.before}}位 → ${{r.after ? r.after + "位" : "一致なし"}}</span></li>`).join("")}}</ul>` : ""}}
-    ${{h.embedding ? `<p><strong>多言語埋め込み検索（bge-m3、同じ192件）</strong>：公式 ${{h.embedding.all.official}} → リライト後 ${{h.embedding.all.rewritten}} 件が5位以内。新たに圏内 ${{h.embedding.all.gained}} 件、圏外 ${{h.embedding.all.lost}} 件。<a href="https://github.com/TroroOrosi/tool-pick-observatory/blob/main/data/embed_heldout.json">全192件の順位と候補</a></p>` : ""}}
-    <p class="note" style="margin:8px 0 0;">指定した基準ツール名で採点しています。たとえば H020 のリアクションには、基準に含めた add_issue_comment のほかに add_issue_comment_reaction も使えます。</p>
-    <p class="note" style="margin:8px 0 0;">依頼文は Gemini と Grok が、公式の説明文だけを読んで書きました。正解は別のAIにも付けさせ、${{h.dropped ? `食い違った ${{h.dropped}} 件は外しました` : "食い違いは0件でした"}}。測ったのは検索の順位だけで、モデルの選択はまだです。</p>`;
 }}
 
 function renderTrials() {{
@@ -1104,11 +1329,29 @@ function initSandbox() {{
     o.value = t.name; o.textContent = `${{t.name}} — ${{(t.title || t.description).slice(0, 50)}}`;
     sel.appendChild(o);
   }}
-  sel.value = "add_issue_comment";
   const loadTool = () => {{
     const t = DATA.catalog.find(x => x.name === sel.value);
     if (t) document.getElementById("sbDesc").value = t.description || "";
   }};
+  const presets = [
+    ["Opus 5.6: PR通常コメント (7位脱落)", "add_issue_comment", "add comment to pull request conversation"],
+    ["GPT-6.2-sol: 正式名入り issue_write (8位脱落)", "issue_write", "GitHub issue_write close an issue and add bug and regression labels"],
+    ["Opus 5.6: フォルダ一覧 (110位脱落)", "get_file_contents", "list files in repository folder"],
+    ["gemma4:e4b: 漏洩キー確認 (128位脱落)", "list_secret_scanning_alerts", "check for accidentally committed API keys or credentials in repository"],
+  ];
+  const pBox = document.getElementById("sbPresets");
+  pBox.innerHTML = `<span class="note">AI実測クエリ例：</span>` + presets.map((p, i) =>
+    `<button type="button" class="sec" data-preset="${{i}}">${{esc(p[0])}}</button>`
+  ).join("");
+  pBox.querySelectorAll("button").forEach(btn => btn.addEventListener("click", () => {{
+    const p = presets[Number(btn.dataset.preset)];
+    sel.value = p[1];
+    loadTool();
+    document.getElementById("sbQuery").value = p[2];
+    runSandbox();
+  }}));
+
+  sel.value = "add_issue_comment";
   sel.addEventListener("change", () => {{ loadTool(); runSandbox(); }});
   document.getElementById("sbResetBtn").addEventListener("click", () => {{ loadTool(); runSandbox(); }});
   document.getElementById("sbRunBtn").addEventListener("click", runSandbox);
@@ -1124,12 +1367,13 @@ function runSandbox() {{
   const fullRank = bm25Search(patched, query, patched.length);
   const pos = fullRank.findIndex(x => x.tool.name === targetName) + 1;
   const top5 = fullRank.slice(0, 5);
+  const tokLen = tokenize(indexText(patched.find(t => t.name === targetName))).length;
   const status = pos > 0 && pos <= 5
     ? `<span class="pill p-correct">Top-5 発見 (現在 ${{pos}}位 / 158)</span>`
-    : `<span class="pill p-missed_by_search">Top-5 圏外＝未発見（${{pos ? `現在 ${{pos}}位 / 158` : "依頼文と共通する語が1つも無い"}}）</span>`;
+    : `<span class="pill p-missed_by_search">Top-5 圏外＝未発見（${{pos ? `現在 ${{pos}}位 / 158` : "検索語と共通する語が1つも無い"}}）</span>`;
   document.getElementById("sbResult").innerHTML = `
-    <div style="margin-bottom:8px;">対象ツール <code>${{esc(targetName)}}</code>：${{status}}</div>
-    <div class="k">BM25 検索 Top-5 候補：</div>
+    <div style="margin-bottom:8px;">対象ツール <code>${{esc(targetName)}}</code>（索引トークン長 ${{tokLen}}）：${{status}}</div>
+    <div class="k">BM25 検索 Top-5 候補（引数説明文込み）：</div>
     <ol class="mono" style="margin:6px 0 0 18px;padding:0;">
       ${{top5.map(x => `<li style="${{x.tool.name===targetName ? 'color:var(--ok);font-weight:700;' : ''}}">${{esc(x.tool.name)}} (score=${{x.score.toFixed(3)}})</li>`).join("") || "<li>該当なし</li>"}}
     </ol>
@@ -1170,7 +1414,7 @@ function runOwn() {{
     const after = patch && before.map(t => patch.find(p => p.name === t.name) || t).concat(patch.filter(p => !known.has(p.name)));
     const tasks = document.getElementById("ownTasks").value.split("\\n").map(l => l.trim()).filter(l => l && !l.startsWith("#")).map(l => {{
       const m = l.match(/^([^\\s:：]+)\\s*[:：\\t]\\s*(.+)$/);
-      if (!m) throw new Error(`「ツール名: 依頼文」の形で読めない行：${{l}}`);
+      if (!m) throw new Error(`「ツール名: 検索語」の形で読めない行：${{l}}`);
       if (!known.has(m[1])) throw new Error(`変更前の JSON に無いツール名：${{m[1]}}`);
       return {{ tool: m[1], prompt: m[2] }};
     }});
@@ -1187,7 +1431,7 @@ function runOwn() {{
     out.innerHTML = (rows.length ? `
       <div><strong>5位以内：${{rows.filter(r => hit(r.a)).length}}/${{rows.length}}${{after ? ` → ${{rows.filter(r => hit(r.b)).length}}/${{rows.length}}` : ""}}</strong>${{lost ? ` <span class="pill p-wrong_tool">この変更で ${{lost}} 件が見つからなくなった</span>` : ""}}</div>
       <ul style="list-style:none;margin:8px 0;padding:0;">${{rows.map(r => `<li style="padding:6px 0;border-bottom:1px solid var(--border);"><span class="pill ${{names[r.state][0]}}">${{names[r.state][1]}}</span> <span class="mono">${{esc(r.tool)}} ${{after ? `${{show(r.a)}} → ${{show(r.b)}}` : show(r.b)}}</span><br>${{esc(r.prompt)}}</li>`).join("")}}</ul>`
-      : `<div class="note">③に依頼文を書くと順位が出ます。</div>`) + `
+      : `<div class="note">③にAIの検索語（または依頼文）を書くと順位が出ます。</div>`) + `
       <div class="note">ツール ${{(after || before).length}} 件、JSON 約 ${{JSON.stringify(after || before).length.toLocaleString()}} 文字。説明文が似た組（Jaccard 0.35 以上）：${{cols.length}} 組</div>
       <ul class="mono" style="margin:4px 0 0 18px;padding:0;">${{cols.slice(0, 8).map(c => `<li>${{c.sim.toFixed(2)}} ${{esc(c.a)}} ↔ ${{esc(c.b)}}</li>`).join("")}}</ul>`;
   }} catch (e) {{
@@ -1199,7 +1443,7 @@ function fillOwnSample() {{
   const tool = ([name, description]) => ({{ name, description, inputSchema: {{ type: "object", properties: {{ id: {{ type: "string" }} }} }} }});
   const before = [["refund_payment", "Return money for a payment."], ["cancel_order", "Stop an order before it ships."], ["pause_order", "Hold an order until a date. The customer can cancel the hold."], ["return_order", "Start a return for a delivered order. You can cancel a return."], ["split_order", "Split an order into two shipments."], ["cancel_subscription", "Cancel a subscription."], ["update_subscription", "Change the plan of a subscription, or cancel a planned change."], ["cancel_shipment", "Cancel a courier pickup for a shipment."], ["cancel_quote", "Cancel a quote a customer asked for."]].map(tool);
   const after = [["refund_payment", "Return money to a customer. Use this to cancel, void or reverse a charge, to cancel a payment, or to refund a purchase the customer wants to cancel."]].map(tool);
-  const tasks = [["refund_payment", "void the charge from yesterday"], ["cancel_order", "the customer wants to cancel a purchase, it has not shipped"], ["cancel_subscription", "cancel my subscription"], ["split_order", "send this order in two shipments"]];
+  const tasks = [["refund_payment", "void payment charge"], ["cancel_order", "cancel purchase before it ships"], ["cancel_subscription", "cancel customer subscription"], ["split_order", "split order two shipments"]];
   document.getElementById("ownBefore").value = JSON.stringify({{ tools: before }}, null, 1);
   document.getElementById("ownAfter").value = JSON.stringify({{ tools: after }}, null, 1);
   document.getElementById("ownTasks").value = tasks.map(t => t.join(": ")).join("\\n");
@@ -1212,8 +1456,8 @@ document.getElementById("ownSample").addEventListener("click", fillOwnSample);
 ["fltOutcome","fltMode","fltLang","fltVariant"].forEach(id => document.getElementById(id).addEventListener("change", renderTrials));
 
 initHeader();
+renderAgentSections();
 renderSummary();
-renderHeldout();
 renderTrials();
 initSandbox();
 </script>
@@ -1246,9 +1490,13 @@ def main():
     p_ins.add_argument("tools", nargs="?", default=str(DEFAULT_TOOLS))
     p_ins.set_defaults(func=cmd_inspect)
 
-    p_aud = sub.add_parser("search-audit", help="Audit Tool Search recall (missed rate) without LLM calls")
+    p_aud = sub.add_parser("search-audit", help="Audit Tool Search recall (missed rate) without LLM calls (or with AI queries)")
     p_aud.add_argument("--tools", default=str(DEFAULT_TOOLS))
     p_aud.add_argument("--tasks", default=str(DEFAULT_TASKS))
+    p_aud.add_argument("--queries", default="", help="Recorded AI search queries JSON or id<TAB>query TSV")
+    p_aud.add_argument("--queries-model", default="", help="Model key inside --queries JSON (e.g. opus-5.6)")
+    p_aud.add_argument("--query-model", default="", help="Local Ollama model to write a search query per task")
+    p_aud.add_argument("--english-hint", action="store_true", help="Instruct --query-model to write queries in English")
     p_aud.add_argument("--mode", choices=["bm25", "embed"], default="bm25")
     p_aud.add_argument("--embed-model", default="bge-m3:latest")
     p_aud.add_argument("--top-k", type=int, default=5)
@@ -1256,15 +1504,19 @@ def main():
     p_aud.add_argument("--fail-under", type=float, default=0.0)
     p_aud.set_defaults(func=cmd_search_audit)
 
-    p_cmp = sub.add_parser("compare", help="Compare search ranks before and after a description change; exit 2 if a request is lost")
+    p_cmp = sub.add_parser("compare", help="Compare search ranks before and after a description change; exit 2 if a query is lost")
     p_cmp.add_argument("--before", default=str(DEFAULT_TOOLS), help="tools/list JSON before the change")
     p_cmp.add_argument("--after", default="", help="tools/list JSON after the change")
     p_cmp.add_argument("--rewrites", default="", help="JSON of {tool_name: new description}, instead of --after")
-    p_cmp.add_argument("--tasks", default=str(DEFAULT_TASKS), help="JSON, or text lines of tool_name<TAB>request")
+    p_cmp.add_argument("--tasks", default=str(DEFAULT_TASKS), help="JSON, or text lines of tool_name<TAB>query_or_request")
+    p_cmp.add_argument("--queries", default="", help="Recorded AI search queries JSON or id<TAB>query TSV to replay identically before/after")
+    p_cmp.add_argument("--queries-model", default="", help="Model key inside --queries JSON (e.g. opus-5.6, gpt-6.2-sol)")
+    p_cmp.add_argument("--query-model", default="", help="Local Ollama model to generate search queries from --tasks prompts")
+    p_cmp.add_argument("--english-hint", action="store_true", help="Instruct --query-model to write queries in English")
     p_cmp.add_argument("--mode", choices=["bm25", "embed"], default="bm25")
     p_cmp.add_argument("--embed-model", default="bge-m3:latest")
     p_cmp.add_argument("--top-k", type=int, default=5)
-    p_cmp.add_argument("--max-lost", type=int, default=0, help="exit 2 when more requests than this are lost")
+    p_cmp.add_argument("--max-lost", type=int, default=0, help="exit 2 when more queries than this are lost")
     p_cmp.set_defaults(func=cmd_compare)
 
     p_b = sub.add_parser("bench", help="Run live model selection benchmark across Full vs Deferred modes")

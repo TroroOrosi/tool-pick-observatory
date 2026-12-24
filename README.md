@@ -1,81 +1,57 @@
 # Tool Pick Observatory
 
-**遅延ロード（Tool Search）とツール競合における AI ツール選択の公開実測＆回帰検査ツール**
+**AIが検索語を書く実製品条件での遅延ロード（Tool Search）とツール競合の公開実測＆回帰検査ツール**
 
 > 公開ブラウザ観測所・ライブ実験台（登録不要・完全ローカル実行）：  
 > **https://troroorosi.github.io/tool-pick-observatory/**
 
-**In English:** When tools are loaded on demand, a tool the search does not return can never be picked. This repo measures that on the 158 tools of the official GitHub MCP server and gives you a dependency-free check for your own server: `python -I toolpick.py compare --before old.json --after new.json --tasks requests.tsv` prints the search rank of the right tool for each request before and after a description change, and exits with code 2 if any request got lost. On 192 requests whose authors never saw our rewrites, polishing four English descriptions barely changed BM25 top-5 recall for English requests (18/24 to 19/24). Adding one Japanese sentence raised it for Japanese requests from 6/24 to 20/24. The full rewrite also pushed 6 requests out of the top 5. In the same 192-request set, bge-m3 top-5 recall moved from 130/192 to 129/192, with 5 requests lost and 4 gained.
+**In English:** Earlier tool-retrieval benchmarks (and our own first release) fed raw user prompts straight into BM25. Real products (Anthropic `tool_search_tool_bm25`, Claude Code `ToolSearch`, OpenAI `tool_search`) let the AI write the search query. Re-measuring all 158 official GitHub MCP tools (`__toolsnaps__`, indexing tool names, descriptions, and parameter descriptions) with AI-written queries flips the headline findings: on 192 unseen English/Japanese requests, raw-prompt BM25 top-5 recall was 91/192 (16/96 Japanese), whereas Claude Opus 5.6 wrote pure English queries for 96/96 Japanese requests and reached **183/192** (89/96 Japanese) with official descriptions untouched. Adding a Japanese sentence to four English descriptions—which appeared to boost raw-prompt Japanese recall from 6/24 to 21/24—actually **hurt** Opus 5.6 (184→182/192, losing `H036` and `H142` via BM25 length penalty) and hurt `bge-m3` under GPT-6.2-sol (189→187/192, 4 lost). For lightweight local models (`gemma4:e4b-it-qat`, `qwen2.5:latest`), adding a single `"in English"` line to the tool-search prompt raised Japanese recall from 7/12 to 10/12 and 8/12 without editing any tool description. What **still fails** in real-product conditions is naming-vs-use mismatch (`add_issue_comment` for PR comments, `get_file_contents` for directory listing), crowded overlapping tools (`issue_write` pushed to rank 8 even when its exact name is queried), and description edits that push queries out of top-5.
 
-## なぜ作ったか（核心の問い）
+## 測り直しによる訂正と核心の問い
 
-MCP サーバーを多数つなぐとツール定義だけで数万トークンを消費するため、遅延ロード（Tool Search / Progressive Disclosure）が急速に普及しています。しかし、MCP サーバー作者や AI 開発者にとって死活問題が残っています。
+初期版では利用者の依頼文（日本語を含む生文）をそのまま BM25 検索器に入れており、「BM25遅延ロードは日本語で 91.7% 未発見」「説明文に日本語を 1 文足すと初見の日本語で 6/24 → 20/24 に効く」と報告していました。
+しかし実際の製品（Anthropic `tool_search_tool_bm25_20251119`・Claude Code `ToolSearch`・OpenAI Responses API `tool_search`）では、**AI自身が検索語（英語キーワードや自然言語クエリ）を書き、見つからなければ再検索し、クライアントによっては遅延ツール名一覧から直接指定します**。
 
-> **遅延ロードは全載せの「誤選択」を減らすのか、それとも「検索で見つからない（未発見）」という別の失敗へすり替えるだけなのか？**  
-> **そして、説明文を書き換えると本当に選ばれるようになり、他のタスクに回帰（副作用）は起きないのか？**
+本版では、公式 [`github/github-mcp-server`](https://github.com/github/github-mcp-server)（commit `abadc771cd`, 2026-12-23, MIT License）の `__toolsnaps__` 158 ユニークツールに対し、**引数説明文（855件）まで含めツール名の二重カウントを除いた製品準拠 BM25 索引**と `bge-m3` で、AI が検索語を書く実製品条件を測り直しました。
 
-本リポジトリは、実在する公式 OSS サーバー [`github/github-mcp-server`](https://github.com/github/github-mcp-server)（commit `abadc771cd`, 2026-12-23, MIT License）の公式 `__toolsnaps__` から重複バリアントを除いた **158 ユニークツール**（入力スキーマ総量 193,271 文字・全スナップショット 482,911 文字）を使い、全載せ vs 遅延ロード（BM25 / 多言語埋め込み）× 日英 24 タスク（12 シナリオ対）× 2 モデル（計 **336 試行**）を実測し、全ログ（`data/trials.jsonl`）と 1 コマンド回帰検査 CLI（`toolpick.py`）を公開しています。
+## 1. 初見192問（英語96・日本語96）：生文検索 vs AI検索語（Top-5）
 
-## 初期実測の要点（全 336 試行・実トークン `prompt_eval_count` 計測）
+書き手がリライト文を一切見ていない初見192問（[data/tasks_heldout.json](data/tasks_heldout.json)）での比較（全クエリ・順位ログは [data/agent_heldout_192.json](data/agent_heldout_192.json)）：
 
-| 版 | モデル | 条件 | 言語 | 正選択 | 候補内誤選択 | 検索未発見 | 未発見時の黙誤選択 | 平均入力トークン | 平均応答(ms) |
-|---|---|---|---|---:|---:|---:|---:|---:|---:|
-| baseline | `gemma4:e4b-it-qat` | `full_15` | 日英(24) | **24/24 (100.0%)** | 0 | 0 | 0 | 1,164 | 2,538 |
-| baseline | `gemma4:e4b-it-qat` | `full_60` | 日英(24) | 23/24 (95.8%) | 0 | 0 | 0 | 3,932 | 4,619 |
-| baseline | `gemma4:e4b-it-qat` | `bm25_top5_158` | 英語(12) / 日本語(12) | 11/12 (91.7%) / **1/12 (8.3%)** | 0 / 0 | 1 / **11** | 0 / 2 | 459 / 589 | 2,267 / 1,374 |
-| baseline | `gemma4:e4b-it-qat` | `embed_top5_158` | 日英(24) | **24/24 (100.0%)** | 0 | 0 | 0 | 485 | 1,466 |
-| baseline | `qwen2.5:latest` | `full_15` | 日英(24) | 23/24 (95.8%) | 1 | 0 | 0 | 1,032 | 3,544 |
-| baseline | `qwen2.5:latest` | `full_60` | 日英(24) | **17/24 (70.8%)** | 6 | 0 | 0 | 3,479 | 8,539 |
-| baseline | `qwen2.5:latest` | `bm25_top5_158` | 英語(12) / 日本語(12) | 11/12 (91.7%) / **1/12 (8.3%)** | 0 / 0 | 1 / **11** | 0 / **6** | 410 / 524 | 2,469 / 1,640 |
-| baseline | `qwen2.5:latest` | `embed_top5_158` | 日英(24) | 22/24 (91.7%) | 2 | 0 | 0 | 436 | 1,550 |
-| rewritten | `gemma4:e4b-it-qat` | `bm25_top5_158` | 英語(12) / 日本語(12) | **12/12 (100.0%)** / 5/12 (41.7%) | 0 / 0 | 0 / 7 | 0 / 2 | 473 / 600 | 1,361 / 1,299 |
-| rewritten | `qwen2.5:latest` | `bm25_top5_158` | 英語(12) / 日本語(12) | **12/12 (100.0%)** / 5/12 (41.7%) | 0 / 0 | 0 / 7 | 0 / 5 | 424 / 548 | 1,565 / 1,634 |
-| rewritten | `qwen2.5:latest` | `embed_top5_158` | 日英(24) | **24/24 (100.0%)** | 0 | 0 | 0 | 437 | 1,425 |
+| 検索語の生成元 | 日本語→純英語 | 正式名直書き | 改変4ツール・英 (公式→英→英+日) | 改変4ツール・日 (公式→英→英+日) | 隣接12ツール・日 (公式BM25) | BM25 合計 (公式→英→英+日) | `bge-m3` 合計 (公式→英→英+日) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 旧・利用者の生文そのまま | 0/96 | 0/192 | 18→19→19/24 | **6→7→21/24** | 10/72 | 91→92→105/192（喪失4） | 127→128→131/192（喪失1） |
+| **実製品・Claude Opus 5.6** | **96/96** | **0/192** | 24→24→**23**/24 | 22→23→**22**/24 | **67/72** | **183→184→182/192（喪失2）** | **182→181→181/192（喪失1）** |
+| **実製品・GPT-6.2-sol** | 73/96（23日英） | 90/192 | 20→22→22/24 | 21→22→23/24 | **72/72** | **184→187→188/192（喪失0）** | **189→188→187/192（喪失4）** |
 
-`rewritten` の 3 行は、採点に使う依頼文を見て書いた説明文の結果です。効果の大きさとしては読まないでください（下の 4）。
+- **日本語1文追記の逆効果（BM25 文書長ペナルティによる自爆回帰）**：Opus 5.6 は日本語依頼96件すべてを純英語クエリで検索し、公式原文のまま **183/192（95.3%）** を発見しました。説明文に日本語1文を足すと `add_issue_comment` の索引トークン長が 96 → 133 に膨らみ、BM25 の文書長ペナルティで英語クエリ2件（`H036`: `create issue comment`、`H142`: `add pull request comment not review comment`）が **5位→6位へ脱落** しました。`bge-m3` 埋め込み検索でも Opus 5.6 は 182→181、GPT-6.2-sol は 189→187（4件脱落）と後退しました。
+- **別解許容での感度確認**：同等ツール（`add_comment_to_pending_review`、`add_issue_comment_reaction`、`create_issue` 等）を正解に含めても、Opus 5.6 は 185→186→184/192、GPT-6.2-sol は 185→188→189/192 で結論は変わりません。
 
-### 実測から見えた 4 つの構造的事実
+## 2. 元の24問（日英12対）：軽量モデル・英語ヒント1行・再検索・名前一覧
 
-1. **ツール肥大（15 → 60 ツール全載せ）による急落とツール名捏造**  
-   `qwen2.5:latest` では 15 ツール全載せ 95.8% から 60 ツール全載せ **70.8%（-25.0pt）** へ急落し、`T04_en` では存在しないツール名 `actions_get_logs(...)` を捏造しました。
-2. **語彙型（BM25）遅延ロードはトークンを約 87% 削るが、検索未発見が噴出する**  
-   英語でも PR の通常会話欄にコメントする `add_issue_comment`（`T01_en`）が Top-5 から脱落。日本語プロンプトでは英語定義に対し **11/12（91.7%）が検索未発見** となりました。
-3. **検索未発見時の「黙った誤選択（Silent Wrong Call on Miss）」にモデル間で 3 倍の差**  
-   正解ツールが Top-5 に無いとき、`gemma4:e4b-it-qat` は 10/12 件で正直に `none` を返しましたが、`qwen2.5:latest` は **6/12 件（50%）で無関係なツールを黙って誤選択** しました（例：シークレット漏洩の一覧取得 `T06_ja` で書き込み系の `update_secret_scanning_alert` を選択）。ただし、この 6 件のうち 3 件は、依頼文と共通する語が無い 0 点のツールを選んだものです。実測時の BM25 は候補 5 件に満たない分を 0 点のツールで埋めていました。0 点を返さない検索では起きない分が含まれます（いまの CLI は 0 点のツールを返しません）。
-4. **説明文を直した効果は、初めて見る依頼文では小さかった（訂正あり）**
-   公開当初、4 ツールの説明文を直すと BM25 英語が 12/12 になったと書きました。この数字は効果の証拠になりません。リライト文は採点に使う 24 問を見て書かれ、同じ言い回しを含んでいたからです。リライト文を知らない書き手の依頼文 192 件で測り直した結果が次の節です。
+全ログは [data/agent_queries_24.json](data/agent_queries_24.json) にあります。
 
-## 初めて見る依頼文での測り直し（BM25、5 位以内に入った件数）
+| モデル / 条件（公式原文・製品準拠BM25 Top-5） | 英語 (12) | 日本語 (12) | 合計 (24) | 観測された挙動 |
+|---|---:|---:|---:|---|
+| 旧・利用者の生文そのまま | 11/12 | **1/12 (8.3%)** | 12/24 | 日本語と英語の文字種差で 11/12 が未発見に見えた旧基準 |
+| `gemma4:e4b-it-qat`（中立プロンプト） | 11/12 | 7/12 | **18/24** | 日本語12問中5問で日本語クエリを出し、4件が0点脱落 |
+| **`gemma4:e4b-it-qat`（+英語検索ヒント1行）** | 11/12 | **10/12 (83.3%)** | **21/24** | 説明文改変ゼロで純英語12/12化。残る未発見は `T01_ja`(12位) と `T06_ja`(128位) |
+| `qwen2.5:latest`（中立プロンプト） | 10/12 | 7/12 | **17/24** | 日本語12問中4問で日本語クエリを出し、3件が0点脱落 |
+| **`qwen2.5:latest`（+英語検索ヒント1行）** | 10/12 | **8/12 (66.7%)** | **18/24** | 純英語12/12化。残る未発見は命名・専門語ズレ4件 |
+| **Claude Opus 5.6**（1回検索 → 再検索 / 名前一覧） | 11/12 → **12/12** | **12/12** | **23/24 → 24/24** | 唯一落ちた `T01_en`(7位) を再検索で2位挽回。名前一覧提示も 24/24 |
+| **GPT-6.2-sol**（1回検索 / 名前一覧） | **12/12** | **12/12** | **24/24** | 日英併記＋事前知識で1発 24/24。名前一覧提示も 24/24 |
 
-| 依頼 | 言語 | 公式の説明文 | 英語だけ書き直し | 英語＋日本語 1 文 |
-|---|---|---:|---:|---:|
-| 説明文を変えた 4 ツールへの依頼 | 英語 | 18/24 | 19/24 | 18/24 |
-| 説明文を変えた 4 ツールへの依頼 | 日本語 | 6/24 | 8/24 | **20/24** |
-| 変えていない近くの 12 ツールへの依頼 | 英語 | 55/72 | 53/72 | 53/72 |
-| 変えていない近くの 12 ツールへの依頼 | 日本語 | 13/72 | 13/72 | 12/72 |
+## 3. 実製品条件でも本当に残る 3 つの構造的失敗
 
-- **効いたのは日本語の 1 文です。** 英語の説明文を丁寧に書き直しても、初見の英語の依頼ではほぼ変わりませんでした。
-- **直した事で見つからなくなった依頼が 6 件あります。** 3 件は隣のツール、3 件は直したツール自身への依頼です。たとえば `get_file_blame` は「who last changed lines 40 through 90 of …」で 1 位から 11 位に落ちました。公式の文に別の意味で入っていた `through` が偶然一致していて、書き直しでその語が消えたためです。
-- 依頼文は Gemini と Grok が、16 ツールの公式の説明文だけを読んで書きました。正解は別の AI（Codex と Gemini）にも付けさせ、192 件すべて一致しました。照合役は答えのファイルがある場所で動いたため、一致率は独立した測定ではなく点検として読んでください。最後に Claude が全件を読み、誤りは見つかりませんでした。
-- 採点は依頼文ごとに指定した基準ツールの名前で行います。たとえば H020 のリアクションには、基準の `add_issue_comment` に加えて `add_issue_comment_reaction` も使えます。指定した基準ツールが圏外なら、代替ツールの順位にかかわらず未発見と数えます。
+1. **命名と用途のズレ（Naming-Use Gap）**：PR 通常会話欄コメントを担う `add_issue_comment`（名前に `issue` のみ）は、Opus 5.6（`T01_en` 7位・`H022` 7位・`H125` 10位）でも `gemma4:e4b`・`qwen2.5`（12位）でも1回目 BM25 で Top-5 から落ちました。ディレクトリ一覧を兼ねる `get_file_contents` は Opus 5.6 の `list files in repository folder`（`H155`）で **110位** に落ちました。
+2. **新旧重複・細分化ツールによる押し出し**：158 ツール集合に `issue_write` と `update_issue_labels` / `update_issue_state` 等が同居するため、Opus 5.6 の `close issue and add label`（`H037`, `H108`）は **22位** に沈み、GPT-6.2-sol が正式ツール名 `issue_write` そのものをクエリに入れた `H116` でも **8位** に押し出されました。
+3. **再検索はモデルの事前知識に依存する**：1回目 BM25 で落ちた全 18 件（Opus 10件・GPT 8件）に紛らわしい Top-5 候補を見せて判断させたところ、**黙った誤選択は 0/18 件**、**17/18 件** を再検索で Top-5 へ挽回しました（残る `H155` は妥当な代替 `get_repository_tree` を選択）。しかし挽回した全 17 件の 2 回目クエリには `add_issue_comment` や `issue_write` の正式ツール名が現れており、**モデルの事前学習に無い自作・社内 MCP サーバーでは同じ再検索挽回は期待できません**。
 
-同じ 192 件を多言語埋め込み検索（bge-m3、Top 5）で測ると、公式の説明文で **130/192**、英語＋日本語リライト後で **129/192** でした。英語は 68/96 → 68/96、日本語は 62/96 → 61/96。新たに順位圏内に入った依頼が 4 件、落ちた依頼が 5 件あり、BM25 と埋め込み検索で落ちた依頼は重複しませんでした。各依頼の順位・候補・モデルのダイジェストは [data/embed_heldout.json](data/embed_heldout.json) にあります。ここで測ったのは基準ツールの検索順位です。
+### MCP作者・クライアント開発者が変えるべきこと
+- **MCP サーバー作者**：英語説明文に日本語を足すのではなく、①用途と名前がズレたツール名の見直し、②重複・細分化ツールの整理、③AIが自然に書く英語検索語を固定再生した回帰テスト（下の `compare --queries` / `--query-model`）を CI に入れる。
+- **MCP クライアント／ハーネス開発者**：BM25 を使う場合は検索ツールの説明に「英語で検索語を書く」旨を1行明記し、未発見時の再検索と（ツール数が数百以下なら）遅延ツール名一覧の提示を設計の軸にする。
 
-```bash
-python -I toolpick.py compare --tasks data/tasks_heldout.json --rewrites data/rewrites.json
-python -I toolpick.py compare --tasks data/tasks_heldout.json --rewrites data/rewrites_en.json
-python -I toolpick.py compare --mode embed --tasks data/tasks_heldout.json --rewrites data/rewrites.json
-```
-
-### 元の24問で観測した誤選択の追試
-
-元の T03_en は、既存の PR レビューコメントへの返信とリアクションを1回のツール選択で求めます。qwen2.5 の15ツール条件で同じ依頼と候補順を使って3回ずつ追試すると、公式の説明文では全3回で返信とリアクションの両方を扱える `add_reply_to_pull_request_comment`、リライト条件では全3回でリアクション専用の `add_pull_request_review_comment_reaction` を選びました。この候補集合の中で説明文が変わったのは、通常の PR 会話欄向けの `add_issue_comment` だけでした。[追試の6件](data/t03_followup.jsonl)
-
-### qwen3.5:9b での追加実測
-
-元の24問を公式説明文で測った追加48試行です。依頼ごとに正解を含む15ツールの集合では **22/24** 正解（入力平均1,048トークン）、158ツールから bge-m3 の上位5件を渡すと **23/24**（平均444トークン、正解候補の未発見0件）。英語の通常PRコメント依頼 T01_en は両方でレビュー系ツールに誤選択しました。ツール名の選択だけを評価し、GitHub への書き込みなどは実行していません。[全48試行](data/trials_qwen35.jsonl)・[集計とモデルのバージョン](data/results_qwen35.json)
-
-## 1 コマンドでの再現・自作 MCP の回帰検査（依存ゼロ・Python 標準ライブラリのみ）
+## 4. 1コマンドでの再現・自作 MCP の回帰検査（依存ゼロ・Python標準ライブラリのみ）
 
 ```bash
 git clone https://github.com/TroroOrosi/tool-pick-observatory.git
@@ -84,34 +60,28 @@ cd tool-pick-observatory
 # 単体テスト
 python -m unittest discover -s . -p "test_*.py" -v
 
-# スキーマ肥大と説明文衝突ペアの検査（自作 tools/list JSON を渡すことも可能）
+# 保存済みの Opus 5.6 検索語（初見192問）を再生して、日本語追記による自爆脱落（H036, H142）を再現（終了コード 2）
+python -I toolpick.py compare --tasks data/tasks_heldout.json --queries data/agent_heldout_192.json --queries-model opus-5.6 --rewrites data/rewrites.json
+
+# ローカル Ollama モデルに検索語を書かせて自作 tools/list（JSON-RPC result.tools 可）の変更前後を回帰検査
+python -I toolpick.py compare --before old.json --after new.json --tasks requests.tsv --query-model gemma4:e4b-it-qat --english-hint
+
+# 固定の検索語 TSV（ツール名<TAB>AI検索語）でモデル無し・ミリ秒のCI回帰検査（1件でも圏外落ちで終了コード 2）
+python -I toolpick.py compare --before old.json --after new.json --tasks queries.tsv
+
+# スキーマ肥大・説明文衝突の検査 / ブラウザ観測所 HTML の再生成
 python -I toolpick.py inspect
-python -I toolpick.py inspect path/to/your_tools_list.json
-
-# 自分のツールの説明文を変える前と後を比べる。見つからなくなった依頼があれば終了コード 2
-# tools/list の JSON-RPC 応答（result.tools）をそのまま指定可能
-# requests.tsv は 1 行に「ツール名<TAB>依頼文」
-python -I toolpick.py compare --before old.json --after new.json --tasks requests.tsv
-
-# Tool Search の検索未発見率をミリ秒で回帰検査（CI用しきい値つき）
-python -I toolpick.py search-audit --mode bm25 --top-k 5 --fail-under 0.8
-
-# ローカル Ollama を使った全条件ベンチマークの再実行（要: ollama pull bge-m3 gemma4:e4b-it-qat qwen2.5）
-python -I toolpick.py bench --models gemma4:e4b-it-qat,qwen2.5:latest --rewrites data/rewrites.json
-
-# 実測ログからブラウザ観測所 HTML を再生成
 python -I toolpick.py build
 ```
 
-公式スナップショットの再取得（固定コミット `abadc771`）：
-```bash
-python -I scripts/fetch_github_mcp.py
-```
+## 5. 旧・対照データ（生文検索336試行＋qwen3.5:9b 48試行）
 
-## 限界と今後の拡張
+初期版の全336試行（[data/trials.jsonl](data/trials.jsonl)・[data/results.json](data/results.json)）、qwen3.5:9b 48試行（[data/trials_qwen35.jsonl](data/trials_qwen35.jsonl)）、T03_en 追試6件（[data/t03_followup.jsonl](data/t03_followup.jsonl)）は、全載せ（15→60ツール肥大で `qwen2.5` が 95.8%→70.8% に急落・ツール名捏造）および受動生文検索との対照ログとしてそのまま保持しています。
 
-- 本初期版はローカル軽量モデル 2 種（`gemma4:e4b-it-qat`, `qwen2.5:latest`）と透明な BM25 / `bge-m3` 検索器による 24 タスク（日英 12 対）の予備実測です。商用クライアント組み込みの Tool Search（Claude Code 等）やフロンティアモデルそのものの数値ではありません。
-- 次の拡張予定：①より大型のローカルモデル・商用モデルでの追試、②Playwright MCP / Notion MCP 等を同居させたマルチサーバー競合データセット追加、③説明文改善案の公開サーバー向け再現レポート精査。
+## 6. 先行研究と限界
+
+- **近い先行研究**：MCP-Zero（arXiv:2506.01056）、Tool Retrieval Bridge（2604.07816）、Completeness and Cost of Retrieval Structures（2610.41905）、Tool Recommendation for Multi-Step Agents（2610.23707）、Active Tool Discovery（2612.22756）。能動検索・クエリ書き換え・多段完備性は先行研究がある一方、日英依頼でのAI検索語生成差と説明文改変（BM25文書長ペナルティによる自爆回帰）は未検証でした。
+- **限界**：① 158 ツールは公式 `__toolsnaps__` 全集合（`_ff_` 機能フラグ付き7件と新旧重複を含む）であり、既定設定の実サーバー単体 `tools/list` とは異なります。② BM25 実装は Anthropic 内部の非公開検索器ではなく標準 Okapi BM25（k1=1.5, b=0.75）です。③ フロンティア2系統の検索語は 24〜48 問ごとのバッチ実行で取得しました（ローカル2モデルは1問1API呼び出しで独立実行）。④ GitHub MCP は公開有名サーバーのため、再検索時にモデルが公式ツール名を記憶している影響が含まれます。
 
 ## ライセンスと帰属
 
