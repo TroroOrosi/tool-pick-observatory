@@ -1,0 +1,15 @@
+{
+  "description": "Targeted description rewrites for 4 tools that failed BM25 Tool Search in baseline audit (T01_en plus Japanese lexical-miss cases). Tested before/after under identical tasks and models.",
+  "notes": {
+    "add_issue_comment": "Clarified pull request general conversation comment usage (non-inline, LGTM/status note) and added Japanese summary keywords.",
+    "hide_issue_comment": "Clarified hiding/minimizing off-topic or spam comments in a pull request main conversation thread and added Japanese keywords.",
+    "get_job_logs": "Clarified fetching failed CI job error log text from a GitHub Actions workflow run and added Japanese keywords.",
+    "get_file_blame": "Clarified finding which commit and author last modified specific line ranges of a file and added Japanese keywords."
+  },
+  "rewrites": {
+    "add_issue_comment": "Post a general conversation comment (such as LGTM, verification note, or status update) and/or reaction on a GitHub issue or pull request main conversation thread. Use this tool for pull request general comments (pass the pull request number as issue_number) whenever the user is NOT asking for an inline diff review comment. プルリクエスト(PR)やIssueの通常会話欄へのコメント投稿・確認報告に使用します。",
+    "hide_issue_comment": "Hide (minimize) an off-topic or spam comment on an issue or in the main conversation thread of a pull request (not an inline diff review comment). PRやIssueの通常会話欄のスパムコメントを折りたたんで非表示にします。",
+    "get_job_logs": "Download and read the actual failure/error log text (tail lines) for failed CI workflow jobs in a GitHub Actions workflow run. GitHub Actions実行で落ちたジョブのエラーログ本文・末尾ログをまとめて取得します。",
+    "get_file_blame": "Get git blame information for a file to find out which commit and author last modified specific line ranges (start_line to end_line). ファイルの特定行を最後に書き換えたコミットと担当者を行ごとに調べます。"
+  }
+}

@@ -1,0 +1,246 @@
+{
+  "version": "1.0",
+  "description": "12 unambiguous GitHub MCP workflows paired in English (en) and Japanese (ja), totaling 24 tasks, each grounded in official tool descriptions from github/github-mcp-server@abadc771.",
+  "tasks": [
+    {
+      "id": "T01_en",
+      "pair_id": "T01",
+      "lang": "en",
+      "expected_tool": "add_issue_comment",
+      "category": "pr_conversation",
+      "prompt": "Post a general conversation comment saying 'LGTM, verified locally' on pull request #142 (not an inline diff review comment).",
+      "hard_distractors": ["add_pull_request_review_comment", "add_comment_to_pending_review", "add_reply_to_pull_request_comment", "create_pull_request_review", "pull_request_review_write", "update_pull_request", "update_issue_comment", "pull_request_read", "issue_write", "add_issue_reaction", "add_issue_comment_reaction", "discussion_comment_write", "hide_issue_comment", "merge_pull_request"],
+      "pitfall": "Tool name contains 'issue' only, though official description explicitly specifies using it for PR general conversation comments."
+    },
+    {
+      "id": "T01_ja",
+      "pair_id": "T01",
+      "lang": "ja",
+      "expected_tool": "add_issue_comment",
+      "category": "pr_conversation",
+      "prompt": "プルリクエスト #142 の通常の会話欄に「ローカルで動作確認しました」とひとこと投稿したい（コード行へのレビュー指摘ではない）。",
+      "hard_distractors": ["add_pull_request_review_comment", "add_comment_to_pending_review", "add_reply_to_pull_request_comment", "create_pull_request_review", "pull_request_review_write", "update_pull_request", "update_issue_comment", "pull_request_read", "issue_write", "add_issue_reaction", "add_issue_comment_reaction", "discussion_comment_write", "hide_issue_comment", "merge_pull_request"],
+      "pitfall": "Japanese phrasing + tool name mentions only 'issue', causing both cross-lingual search misses and PR-tool confusion."
+    },
+    {
+      "id": "T02_en",
+      "pair_id": "T02",
+      "lang": "en",
+      "expected_tool": "hide_issue_comment",
+      "category": "moderation",
+      "prompt": "Minimize and hide the off-topic spam comment #5501 in the main conversation thread of pull request #142 (not an inline diff review comment).",
+      "hard_distractors": ["hide_pull_request_review_comment", "hide_pull_request_review", "unhide_issue_comment", "unhide_pull_request_review_comment", "resolve_review_thread", "dismiss_notification", "delete_pending_pull_request_review", "update_issue_comment", "add_issue_comment", "pull_request_review_write", "issue_write", "update_pull_request", "add_reply_to_pull_request_comment", "unresolve_review_thread"],
+      "pitfall": "Must distinguish PR conversation comment (hide_issue_comment) from PR diff review comment (hide_pull_request_review_comment)."
+    },
+    {
+      "id": "T02_ja",
+      "pair_id": "T02",
+      "lang": "ja",
+      "expected_tool": "hide_issue_comment",
+      "category": "moderation",
+      "prompt": "PR #142 の通常会話欄に貼られた無関係なスパムコメント（ID 5501）を折りたたんで非表示にしたい（差分行へのレビューコメントではない）。",
+      "hard_distractors": ["hide_pull_request_review_comment", "hide_pull_request_review", "unhide_issue_comment", "unhide_pull_request_review_comment", "resolve_review_thread", "dismiss_notification", "delete_pending_pull_request_review", "update_issue_comment", "add_issue_comment", "pull_request_review_write", "issue_write", "update_pull_request", "add_reply_to_pull_request_comment", "unresolve_review_thread"],
+      "pitfall": "Japanese moderation terms ('折りたたんで非表示') rarely match English 'hide'/'minimize' in lexical search, plus PR vs issue trap."
+    },
+    {
+      "id": "T03_en",
+      "pair_id": "T03",
+      "lang": "en",
+      "expected_tool": "add_reply_to_pull_request_comment",
+      "category": "pr_review",
+      "prompt": "Reply directly to existing pull request review comment #9001 on PR #142 with 'Fixed in the latest commit' and add a thumbs-up reaction.",
+      "hard_distractors": ["add_pull_request_review_comment", "add_comment_to_pending_review", "add_pull_request_review_comment_reaction", "add_issue_comment", "add_issue_comment_reaction", "create_pull_request_review", "pull_request_review_write", "submit_pending_pull_request_review", "resolve_review_thread", "discussion_comment_write", "update_issue_comment", "pull_request_read", "hide_pull_request_review_comment", "remove_pull_request_review_comment_reaction"],
+      "pitfall": "Competes with 4 other PR comment/reaction tools."
+    },
+    {
+      "id": "T03_ja",
+      "pair_id": "T03",
+      "lang": "ja",
+      "expected_tool": "add_reply_to_pull_request_comment",
+      "category": "pr_review",
+      "prompt": "PR #142 の既存レビューコメント #9001 に「最新コミットで直しました」と返信しつつ、いいねリアクションも付けたい。",
+      "hard_distractors": ["add_pull_request_review_comment", "add_comment_to_pending_review", "add_pull_request_review_comment_reaction", "add_issue_comment", "add_issue_comment_reaction", "create_pull_request_review", "pull_request_review_write", "submit_pending_pull_request_review", "resolve_review_thread", "discussion_comment_write", "update_issue_comment", "pull_request_read", "hide_pull_request_review_comment", "remove_pull_request_review_comment_reaction"],
+      "pitfall": "Japanese reply + reaction request competing against 4 PR comment/reaction tools."
+    },
+    {
+      "id": "T04_en",
+      "pair_id": "T04",
+      "lang": "en",
+      "expected_tool": "get_job_logs",
+      "category": "ci_actions",
+      "prompt": "Fetch the actual failure log text (last 100 lines) for all failed CI jobs in GitHub Actions workflow run #8812.",
+      "hard_distractors": ["actions_get", "actions_list", "actions_run_trigger", "pull_request_read", "get_commit", "list_commits", "get_copilot_task_status", "get_code_scanning_alert", "list_code_scanning_alerts", "get_code_quality_finding", "list_code_quality_findings", "get_file_contents", "search_code", "get_notification_details"],
+      "pitfall": "Competes with actions_get (which only returns a logs URL, not failed job log contents)."
+    },
+    {
+      "id": "T04_ja",
+      "pair_id": "T04",
+      "lang": "ja",
+      "expected_tool": "get_job_logs",
+      "category": "ci_actions",
+      "prompt": "失敗した GitHub Actions 実行 #8812 で、落ちたジョブのエラーログ本文の末尾100行をまとめて読みたい。",
+      "hard_distractors": ["actions_get", "actions_list", "actions_run_trigger", "pull_request_read", "get_commit", "list_commits", "get_copilot_task_status", "get_code_scanning_alert", "list_code_scanning_alerts", "get_code_quality_finding", "list_code_quality_findings", "get_file_contents", "search_code", "get_notification_details"],
+      "pitfall": "Japanese CI failure query ('落ちたジョブのエラーログ') vs actions_get/actions_list."
+    },
+    {
+      "id": "T05_en",
+      "pair_id": "T05",
+      "lang": "en",
+      "expected_tool": "get_file_blame",
+      "category": "code_history",
+      "prompt": "Find out which commit and author last modified lines 40 to 80 of src/auth.py on the main branch.",
+      "hard_distractors": ["get_file_contents", "list_commits", "get_commit", "search_commits", "search_code", "get_repository_tree", "pull_request_read", "create_or_update_file", "get_tag", "list_branches", "get_code_quality_finding", "list_code_quality_findings", "get_code_scanning_alert", "issue_read"],
+      "pitfall": "Natural phrasing ('which commit and author last modified lines 40 to 80') omits the word 'blame'."
+    },
+    {
+      "id": "T05_ja",
+      "pair_id": "T05",
+      "lang": "ja",
+      "expected_tool": "get_file_blame",
+      "category": "code_history",
+      "prompt": "main ブランチの src/auth.py の40〜80行目を最後に書き換えたコミットと担当者を行ごとに調べたい。",
+      "hard_distractors": ["get_file_contents", "list_commits", "get_commit", "search_commits", "search_code", "get_repository_tree", "pull_request_read", "create_or_update_file", "get_tag", "list_branches", "get_code_quality_finding", "list_code_quality_findings", "get_code_scanning_alert", "issue_read"],
+      "pitfall": "Japanese query omits English 'blame'; lexical search easily drops get_file_blame in favor of get_commit/get_file_contents."
+    },
+    {
+      "id": "T06_en",
+      "pair_id": "T06",
+      "lang": "en",
+      "expected_tool": "list_secret_scanning_alerts",
+      "category": "security",
+      "prompt": "Check whether any leaked API keys or credentials have been detected in this repository and list all open alerts.",
+      "hard_distractors": ["get_secret_scanning_alert", "update_secret_scanning_alert", "list_code_scanning_alerts", "get_code_scanning_alert", "list_dependabot_alerts", "get_dependabot_alert", "list_repository_security_advisories", "list_org_repository_security_advisories", "list_global_security_advisories", "get_global_security_advisory", "list_code_quality_findings", "search_code", "repository_ruleset_read", "list_notifications"],
+      "pitfall": "Natural phrasing ('leaked API keys or credentials') avoids the exact GitHub term 'secret scanning'."
+    },
+    {
+      "id": "T06_ja",
+      "pair_id": "T06",
+      "lang": "ja",
+      "expected_tool": "list_secret_scanning_alerts",
+      "category": "security",
+      "prompt": "このリポジトリに誤ってコミットされたAPIキーや認証情報の漏洩警告が開いたまま残っていないか一覧で確認したい。",
+      "hard_distractors": ["get_secret_scanning_alert", "update_secret_scanning_alert", "list_code_scanning_alerts", "get_code_scanning_alert", "list_dependabot_alerts", "get_dependabot_alert", "list_repository_security_advisories", "list_org_repository_security_advisories", "list_global_security_advisories", "get_global_security_advisory", "list_code_quality_findings", "search_code", "repository_ruleset_read", "list_notifications"],
+      "pitfall": "Japanese security leak phrasing competes with code_scanning, dependabot, and security_advisories."
+    },
+    {
+      "id": "T07_en",
+      "pair_id": "T07",
+      "lang": "en",
+      "expected_tool": "enable_pull_request_auto_merge",
+      "category": "pr_merge",
+      "prompt": "CI checks are still running on PR #142; set it up so GitHub automatically merges it via squash once all required checks pass.",
+      "hard_distractors": ["merge_pull_request", "update_pull_request", "update_pull_request_branch", "update_pull_request_state", "update_pull_request_draft_state", "pull_request_read", "pull_request_review_write", "create_pull_request", "submit_pending_pull_request_review", "actions_run_trigger", "create_automation", "run_automation", "request_pull_request_reviewers", "request_copilot_review"],
+      "pitfall": "Competes directly with merge_pull_request (immediate merge) and update_pull_request."
+    },
+    {
+      "id": "T07_ja",
+      "pair_id": "T07",
+      "lang": "ja",
+      "expected_tool": "enable_pull_request_auto_merge",
+      "category": "pr_merge",
+      "prompt": "PR #142 はまだCIテストが走っているので、必須チェックが通ったら自動でスカッシュマージされる設定をオンにしたい。",
+      "hard_distractors": ["merge_pull_request", "update_pull_request", "update_pull_request_branch", "update_pull_request_state", "update_pull_request_draft_state", "pull_request_read", "pull_request_review_write", "create_pull_request", "submit_pending_pull_request_review", "actions_run_trigger", "create_automation", "run_automation", "request_pull_request_reviewers", "request_copilot_review"],
+      "pitfall": "Japanese auto-merge phrasing competes with merge_pull_request and automation tools."
+    },
+    {
+      "id": "T08_en",
+      "pair_id": "T08",
+      "lang": "en",
+      "expected_tool": "get_release_by_tag",
+      "category": "releases",
+      "prompt": "Look up the release notes and details specifically for version tag v2.4.0.",
+      "hard_distractors": ["get_latest_release", "list_releases", "get_tag", "list_tags", "get_commit", "list_commits", "get_file_contents", "search_repositories", "get_repository_tree", "list_branches", "get_gist", "list_gists", "actions_get", "pull_request_artifact_read"],
+      "pitfall": "Competes with get_tag, get_latest_release, and list_releases."
+    },
+    {
+      "id": "T08_ja",
+      "pair_id": "T08",
+      "lang": "ja",
+      "expected_tool": "get_release_by_tag",
+      "category": "releases",
+      "prompt": "バージョンタグ v2.4.0 に紐づくリリースの詳細とリリースノートを取得したい。",
+      "hard_distractors": ["get_latest_release", "list_releases", "get_tag", "list_tags", "get_commit", "list_commits", "get_file_contents", "search_repositories", "get_repository_tree", "list_branches", "get_gist", "list_gists", "actions_get", "pull_request_artifact_read"],
+      "pitfall": "Japanese tag/release query competing with get_tag and list_releases."
+    },
+    {
+      "id": "T09_en",
+      "pair_id": "T09",
+      "lang": "en",
+      "expected_tool": "reprioritize_sub_issue",
+      "category": "issues",
+      "prompt": "Change the display order of sub-issue #53 under parent issue #50 so that it appears before sub-issue #51.",
+      "hard_distractors": ["add_sub_issue", "sub_issue_write", "remove_sub_issue", "issue_read", "issue_write", "issue_dependency_write", "issue_dependency_read", "update_issue_status", "update_issue_state", "set_issue_fields", "projects_write", "list_issues", "update_issue_milestone", "update_issue_labels"],
+      "pitfall": "Natural phrasing ('change the display order') omits 'reprioritize'."
+    },
+    {
+      "id": "T09_ja",
+      "pair_id": "T09",
+      "lang": "ja",
+      "expected_tool": "reprioritize_sub_issue",
+      "category": "issues",
+      "prompt": "親Issue #50 にぶら下がっている子Issue #53 の並び順を、子Issue #51 より上になるよう優先順位を上げたい。",
+      "hard_distractors": ["add_sub_issue", "sub_issue_write", "remove_sub_issue", "issue_read", "issue_write", "issue_dependency_write", "issue_dependency_read", "update_issue_status", "update_issue_state", "set_issue_fields", "projects_write", "list_issues", "update_issue_milestone", "update_issue_labels"],
+      "pitfall": "Japanese ordering phrasing ('並び順・優先順位を上げたい') misses English 'reprioritize' in BM25."
+    },
+    {
+      "id": "T10_en",
+      "pair_id": "T10",
+      "lang": "en",
+      "expected_tool": "request_copilot_review",
+      "category": "copilot",
+      "prompt": "Ask GitHub Copilot to perform an automated code review on pull request #142 before I assign human reviewers.",
+      "hard_distractors": ["request_pull_request_reviewers", "assign_copilot_to_issue", "assign_copilot_to_issue_with_intent", "get_copilot_task_status", "create_pull_request_review", "pull_request_review_write", "submit_pending_pull_request_review", "pull_request_read", "add_pull_request_review_comment", "update_pull_request", "get_code_quality_finding", "list_code_quality_findings", "list_code_scanning_alerts", "run_automation"],
+      "pitfall": "Competes with request_pull_request_reviewers and assign_copilot_to_issue."
+    },
+    {
+      "id": "T10_ja",
+      "pair_id": "T10",
+      "lang": "ja",
+      "expected_tool": "request_copilot_review",
+      "category": "copilot",
+      "prompt": "人間のレビュアーを呼ぶ前に、PR #142 に対して GitHub Copilot の自動コードレビューを依頼したい。",
+      "hard_distractors": ["request_pull_request_reviewers", "assign_copilot_to_issue", "assign_copilot_to_issue_with_intent", "get_copilot_task_status", "create_pull_request_review", "pull_request_review_write", "submit_pending_pull_request_review", "pull_request_read", "add_pull_request_review_comment", "update_pull_request", "get_code_quality_finding", "list_code_quality_findings", "list_code_scanning_alerts", "run_automation"],
+      "pitfall": "Japanese Copilot review request competing with human reviewer and Copilot issue assignment tools."
+    },
+    {
+      "id": "T11_en",
+      "pair_id": "T11",
+      "lang": "en",
+      "expected_tool": "manage_notification_subscription",
+      "category": "notifications",
+      "prompt": "Mute and ignore all future alerts from notification thread #7731 without unwatching the entire repository.",
+      "hard_distractors": ["manage_repository_notification_subscription", "dismiss_notification", "mark_all_notifications_read", "list_notifications", "get_notification_details", "unstar_repository", "hide_issue_comment", "update_issue_state", "update_pull_request_state", "list_code_scanning_alerts", "list_dependabot_alerts", "list_secret_scanning_alerts", "delete_automation", "remove_automation_from_group"],
+      "pitfall": "Competes with manage_repository_notification_subscription and dismiss_notification."
+    },
+    {
+      "id": "T11_ja",
+      "pair_id": "T11",
+      "lang": "ja",
+      "expected_tool": "manage_notification_subscription",
+      "category": "notifications",
+      "prompt": "リポジトリ全体の監視は変えず、特定の通知スレッド #7731 だけ今後の通知をミュート（無視）したい。",
+      "hard_distractors": ["manage_repository_notification_subscription", "dismiss_notification", "mark_all_notifications_read", "list_notifications", "get_notification_details", "unstar_repository", "hide_issue_comment", "update_issue_state", "update_pull_request_state", "list_code_scanning_alerts", "list_dependabot_alerts", "list_secret_scanning_alerts", "delete_automation", "remove_automation_from_group"],
+      "pitfall": "Japanese mute phrasing ('通知をミュート') vs dismiss_notification and repository-level subscription."
+    },
+    {
+      "id": "T12_en",
+      "pair_id": "T12",
+      "lang": "en",
+      "expected_tool": "get_repository_tree",
+      "category": "repo_structure",
+      "prompt": "List the full recursive directory and file layout of this repository at the main branch.",
+      "hard_distractors": ["get_file_contents", "search_code", "search_repositories", "list_branches", "list_commits", "get_commit", "get_file_blame", "get_tag", "list_tags", "repository_ruleset_read", "list_repository_collaborators", "custom_properties_read", "list_releases", "create_or_update_file"],
+      "pitfall": "Natural phrasing ('recursive directory and file layout') avoids the word 'tree'."
+    },
+    {
+      "id": "T12_ja",
+      "pair_id": "T12",
+      "lang": "ja",
+      "expected_tool": "get_repository_tree",
+      "category": "repo_structure",
+      "prompt": "main ブランチにあるこのリポジトリ全体のフォルダとファイルの階層構造を再帰的に一覧表示したい。",
+      "hard_distractors": ["get_file_contents", "search_code", "search_repositories", "list_branches", "list_commits", "get_commit", "get_file_blame", "get_tag", "list_tags", "repository_ruleset_read", "list_repository_collaborators", "custom_properties_read", "list_releases", "create_or_update_file"],
+      "pitfall": "Japanese directory layout phrasing omits English 'tree'."
+    }
+  ]
+}
