@@ -1443,7 +1443,7 @@ function fillOwnSample() {{
   const tool = ([name, description]) => ({{ name, description, inputSchema: {{ type: "object", properties: {{ id: {{ type: "string" }} }} }} }});
   const before = [["refund_payment", "Return money for a payment."], ["cancel_order", "Stop an order before it ships."], ["pause_order", "Hold an order until a date. The customer can cancel the hold."], ["return_order", "Start a return for a delivered order. You can cancel a return."], ["split_order", "Split an order into two shipments."], ["cancel_subscription", "Cancel a subscription."], ["update_subscription", "Change the plan of a subscription, or cancel a planned change."], ["cancel_shipment", "Cancel a courier pickup for a shipment."], ["cancel_quote", "Cancel a quote a customer asked for."]].map(tool);
   const after = [["refund_payment", "Return money to a customer. Use this to cancel, void or reverse a charge, to cancel a payment, or to refund a purchase the customer wants to cancel."]].map(tool);
-  const tasks = [["refund_payment", "void payment charge"], ["cancel_order", "cancel purchase before it ships"], ["cancel_subscription", "cancel customer subscription"], ["split_order", "split order two shipments"]];
+  const tasks = [["refund_payment", "void payment charge"], ["cancel_order", "cancel customer purchase"], ["cancel_subscription", "cancel customer subscription"], ["split_order", "split order two shipments"]];
   document.getElementById("ownBefore").value = JSON.stringify({{ tools: before }}, null, 1);
   document.getElementById("ownAfter").value = JSON.stringify({{ tools: after }}, null, 1);
   document.getElementById("ownTasks").value = tasks.map(t => t.join(": ")).join("\\n");
