@@ -35,6 +35,7 @@ DEFAULT_RESULTS = ROOT / "data" / "results.json"
 DEFAULT_REWRITES = ROOT / "data" / "rewrites.json"
 DEFAULT_REWRITES_EN = ROOT / "data" / "rewrites_en.json"
 DEFAULT_HELDOUT = ROOT / "data" / "tasks_heldout.json"
+DEFAULT_EMBED_HELDOUT = ROOT / "data" / "embed_heldout.json"
 DEFAULT_HTML = ROOT / "docs" / "index.html"
 OLLAMA_URL = "http://127.0.0.1:11434"
 
@@ -675,6 +676,9 @@ def render_html(tools_doc: dict, tasks_doc: dict, results_doc: dict, trials: lis
         }
         for t in tools_doc["tools"]
     ]
+    heldout = heldout_report(tools_doc["tools"])
+    if DEFAULT_EMBED_HELDOUT.is_file() and tools_doc == json.loads(DEFAULT_TOOLS.read_text(encoding="utf-8")):
+        heldout["embedding"] = json.loads(DEFAULT_EMBED_HELDOUT.read_text(encoding="utf-8"))["summary"]
     payload = {
         "source": tools_doc.get("source", {}),
         "total_input_schema_chars": tools_doc.get("total_input_schema_chars", 0),
@@ -683,7 +687,7 @@ def render_html(tools_doc: dict, tasks_doc: dict, results_doc: dict, trials: lis
         "tasks": tasks_doc["tasks"],
         "trials": trials,
         "catalog": compact_catalog,
-        "heldout": heldout_report(tools_doc["tools"]),
+        "heldout": heldout,
     }
     blob = json.dumps(payload, ensure_ascii=False).replace("</", "<\\/")
 
@@ -1050,6 +1054,8 @@ function renderHeldout() {{
     <table style="margin-top:8px;"><thead><tr><th>依頼</th><th>言語</th><th>公式の説明文</th><th>英語だけ書き直し</th><th>英語＋日本語1文</th></tr></thead>
     <tbody>${{h.groups.map(g => `<tr><td>${{role[g.role]}}</td><td>${{lang[g.lang]}}</td><td>${{g.official}}/${{g.n}}</td>${{cell(g, "en")}}${{cell(g, "en_ja")}}</tr>`).join("")}}</tbody></table>
     ${{h.lost.length ? `<div class="note" style="margin-top:8px;">説明文を直した結果、見つからなくなった依頼：</div><ul style="margin:4px 0 0 18px;padding:0;">${{h.lost.map(r => `<li>${{esc(r.prompt)}} <span class="mono">${{esc(r.tool)}} ${{r.before}}位 → ${{r.after ? r.after + "位" : "一致なし"}}</span></li>`).join("")}}</ul>` : ""}}
+    ${{h.embedding ? `<p><strong>多言語埋め込み検索（bge-m3、同じ192件）</strong>：公式 ${{h.embedding.all.official}} → リライト後 ${{h.embedding.all.rewritten}} 件が5位以内。新たに圏内 ${{h.embedding.all.gained}} 件、圏外 ${{h.embedding.all.lost}} 件。<a href="https://github.com/TroroOrosi/tool-pick-observatory/blob/main/data/embed_heldout.json">全192件の順位と候補</a></p>` : ""}}
+    <p class="note" style="margin:8px 0 0;">指定した基準ツール名で採点しています。たとえば H020 のリアクションには、基準に含めた add_issue_comment のほかに add_issue_comment_reaction も使えます。</p>
     <p class="note" style="margin:8px 0 0;">依頼文は Gemini と Grok が、公式の説明文だけを読んで書きました。正解は別のAIにも付けさせ、${{h.dropped ? `食い違った ${{h.dropped}} 件は外しました` : "食い違いは0件でした"}}。測ったのは検索の順位だけで、モデルの選択はまだです。</p>`;
 }}
 

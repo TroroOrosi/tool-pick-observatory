@@ -5,7 +5,7 @@
 > 公開ブラウザ観測所・ライブ実験台（登録不要・完全ローカル実行）：  
 > **https://troroorosi.github.io/tool-pick-observatory/**
 
-**In English:** When tools are loaded on demand, a tool the search does not return can never be picked. This repo measures that on the 158 tools of the official GitHub MCP server and gives you a dependency-free check for your own server: `python -I toolpick.py compare --before old.json --after new.json --tasks requests.tsv` prints the search rank of the right tool for each request before and after a description change, and exits with code 2 if any request got lost. On 192 requests whose authors never saw our rewrites, polishing four English descriptions barely changed BM25 top-5 recall for English requests (18/24 to 19/24). Adding one Japanese sentence raised it for Japanese requests from 6/24 to 20/24. The full rewrite also pushed 6 requests out of the top 5.
+**In English:** When tools are loaded on demand, a tool the search does not return can never be picked. This repo measures that on the 158 tools of the official GitHub MCP server and gives you a dependency-free check for your own server: `python -I toolpick.py compare --before old.json --after new.json --tasks requests.tsv` prints the search rank of the right tool for each request before and after a description change, and exits with code 2 if any request got lost. On 192 requests whose authors never saw our rewrites, polishing four English descriptions barely changed BM25 top-5 recall for English requests (18/24 to 19/24). Adding one Japanese sentence raised it for Japanese requests from 6/24 to 20/24. The full rewrite also pushed 6 requests out of the top 5. In the same 192-request set, bge-m3 top-5 recall moved from 130/192 to 129/192, with 5 requests lost and 4 gained.
 
 ## なぜ作ったか（核心の問い）
 
@@ -57,11 +57,14 @@ MCP サーバーを多数つなぐとツール定義だけで数万トークン�
 - **効いたのは日本語の 1 文です。** 英語の説明文を丁寧に書き直しても、初見の英語の依頼ではほぼ変わりませんでした。
 - **直した事で見つからなくなった依頼が 6 件あります。** 3 件は隣のツール、3 件は直したツール自身への依頼です。たとえば `get_file_blame` は「who last changed lines 40 through 90 of …」で 1 位から 11 位に落ちました。公式の文に別の意味で入っていた `through` が偶然一致していて、書き直しでその語が消えたためです。
 - 依頼文は Gemini と Grok が、16 ツールの公式の説明文だけを読んで書きました。正解は別の AI（Codex と Gemini）にも付けさせ、192 件すべて一致しました。照合役は答えのファイルがある場所で動いたため、一致率は独立した測定ではなく点検として読んでください。最後に Claude が全件を読み、誤りは見つかりませんでした。
-- この表は検索の順位だけです。モデルの選択と埋め込み検索では、まだ測っていません。
+- 採点は依頼文ごとに指定した基準ツールの名前で行います。たとえば H020 のリアクションには、基準の `add_issue_comment` に加えて `add_issue_comment_reaction` も使えます。指定した基準ツールが圏外なら、代替ツールの順位にかかわらず未発見と数えます。
+
+同じ 192 件を多言語埋め込み検索（bge-m3、Top 5）で測ると、公式の説明文で **130/192**、英語＋日本語リライト後で **129/192** でした。英語は 68/96 → 68/96、日本語は 62/96 → 61/96。新たに順位圏内に入った依頼が 4 件、落ちた依頼が 5 件あり、BM25 と埋め込み検索で落ちた依頼は重複しませんでした。各依頼の順位・候補・モデルのダイジェストは [data/embed_heldout.json](data/embed_heldout.json) にあります。ここで測ったのは基準ツールの検索順位です。
 
 ```bash
 python -I toolpick.py compare --tasks data/tasks_heldout.json --rewrites data/rewrites.json
 python -I toolpick.py compare --tasks data/tasks_heldout.json --rewrites data/rewrites_en.json
+python -I toolpick.py compare --mode embed --tasks data/tasks_heldout.json --rewrites data/rewrites.json
 ```
 
 ## 1 コマンドでの再現・自作 MCP の回帰検査（依存ゼロ・Python 標準ライブラリのみ）
