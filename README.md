@@ -71,6 +71,10 @@ python -I toolpick.py compare --mode embed --tasks data/tasks_heldout.json --rew
 
 元の T03_en は、既存の PR レビューコメントへの返信とリアクションを1回のツール選択で求めます。qwen2.5 の15ツール条件で同じ依頼と候補順を使って3回ずつ追試すると、公式の説明文では全3回で返信とリアクションの両方を扱える `add_reply_to_pull_request_comment`、リライト条件では全3回でリアクション専用の `add_pull_request_review_comment_reaction` を選びました。この候補集合の中で説明文が変わったのは、通常の PR 会話欄向けの `add_issue_comment` だけでした。[追試の6件](data/t03_followup.jsonl)
 
+### qwen3.5:9b での追加実測
+
+元の24問を公式説明文で測った追加48試行です。依頼ごとに正解を含む15ツールの集合では **22/24** 正解（入力平均1,048トークン）、158ツールから bge-m3 の上位5件を渡すと **23/24**（平均444トークン、正解候補の未発見0件）。英語の通常PRコメント依頼 T01_en は両方でレビュー系ツールに誤選択しました。ツール名の選択だけを評価し、GitHub への書き込みなどは実行していません。[全48試行](data/trials_qwen35.jsonl)・[集計とモデルのバージョン](data/results_qwen35.json)
+
 ## 1 コマンドでの再現・自作 MCP の回帰検査（依存ゼロ・Python 標準ライブラリのみ）
 
 ```bash

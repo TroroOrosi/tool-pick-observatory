@@ -807,6 +807,7 @@ def render_html(tools_doc: dict, tasks_doc: dict, results_doc: dict, trials: lis
       <tbody></tbody>
     </table>
     <p class="note">「未発見時の黙誤選択」の読み方：この実測では、依頼文と共通する語が無い0点のツールも、BM25 の候補5件に詰めてモデルへ渡していました。qwen2.5 が公式の説明文・日本語で起こした6件のうち3件は、その0点のツールを選んだものです。0点を返さない検索なら起きない分が含まれます。いまの CLI とこのページの検索は、0点のツールを返しません。</p>
+    <p class="note">追加測定（元の24問・公式説明文、qwen3.5:9b）：15ツール提示で22/24正解、bge-m3の上位5件を提示して23/24正解。<a href="https://github.com/TroroOrosi/tool-pick-observatory/blob/main/data/trials_qwen35.jsonl">追加48試行のログ</a></p>
     <div id="rewriteDiffBox" style="margin-top:14px;"></div>
     <div id="heldoutBox" class="card" style="margin-top:14px;"></div>
   </section>
@@ -846,6 +847,7 @@ def render_html(tools_doc: dict, tasks_doc: dict, results_doc: dict, trials: lis
       </label>
     </div>
     <div id="trialList" tabindex="0" style="max-height:620px;overflow:auto;"></div>
+    <p class="note"><a href="https://github.com/TroroOrosi/tool-pick-observatory/blob/main/data/trials.jsonl">元の336試行の全ログ（JSONL）</a></p>
   </section>
 
   <section>
