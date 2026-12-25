@@ -80,9 +80,8 @@ def normalize_from_tarball(tar_path: Path, out_path: Path) -> dict:
 
 if __name__ == "__main__":
     root = Path(__file__).resolve().parent.parent
-    local_tar = Path("C:/Users/pupu_/formeia/work/20261224_122602_見渡す/fetch_mcp/gh_mcp.tar.gz")
+    local_tar = root / "tmp_gh_mcp.tar.gz"
     if not local_tar.exists():
-        local_tar = root / "tmp_gh_mcp.tar.gz"
         req = urllib.request.Request(TARBALL_URL, headers={"User-Agent": "tool-pick-observatory"})
         with urllib.request.urlopen(req, timeout=60) as r:
             local_tar.write_bytes(r.read())
